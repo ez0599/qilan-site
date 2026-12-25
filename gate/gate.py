@@ -46,6 +46,7 @@ QUESTIONS = CONTENT["questions"]
 SIGNS = CONTENT["signs"]
 NEIGHBORS = CONTENT.get("neighbors", [])
 QUOTES = CONTENT.get("quotes", [])
+STAGES = CONTENT.get("stages", [])
 
 ADMIN_KEY = ""
 try:
@@ -99,6 +100,22 @@ def quotes_for_day(c, day):
         return [fresh[0], rest[(o * 2) % len(rest)]] if rest else [fresh[0], fresh[0]]
     n = len(pool)
     return [pool[(o * 2) % n], pool[(o * 2 + 1) % n]]
+
+
+def stage_for(cnt):
+    """village -> street -> town -> city, by number of cups."""
+    n = cnt.get("cups", 0)
+    cur, nxt = STAGES[0], None
+    for i, s in enumerate(STAGES):
+        if n >= s["min"]:
+            cur = s
+            nxt = STAGES[i + 1] if i + 1 < len(STAGES) else None
+    return {
+        "now": {"name": cur["name"], "min": cur["min"], "note": cur.get("note", "")},
+        "next": {"name": nxt["name"], "min": nxt["min"], "left": nxt["min"] - n} if nxt else None,
+        "cups": n,
+        "ladder": STAGES,
+    }
 
 
 def host_note_for(c, day):
@@ -306,8 +323,10 @@ def town_data(c):
         if p["via"]:
             referrers[p["via"]] = referrers.get(p["via"], 0) + 1
     board = sorted([{"name": k, "brought": v} for k, v in referrers.items()], key=lambda x: (-x["brought"], x["name"]))
+    _cnt = counts(c)
     return {
-        "counts": counts(c),
+        "counts": _cnt,
+        "stage": stage_for(_cnt),
         "cups": [{"no": p["no"], "name": p["name"], "url": p["url"] or None, "via": p["via"] or None,
                   "since": p["day"], "cup": f"{BASE}/cup/{p['no']}/"} for p in cups],
         "board": board,
@@ -575,6 +594,15 @@ def page_town(c):
     nb = "".join(
         f'<li><a href="{esc(n["url"])}" rel="noopener" target="_blank">{esc(n["name"])}</a> — {esc(n["note"])}</li>'
         for n in t["neighbors"])
+    stg = t["stage"]
+    nxt = stg["next"]
+    next_line = (f'下一站是 <b>{esc(nxt["name"])}</b>：{nxt["min"]} 只杯子，还差 <b>{nxt["left"]}</b> 位。' if nxt
+                 else "已经走到最后一站，接下来靠常客自己带新人。")
+    ladder = "".join(
+        f'<li><b>{esc(s["name"])}</b> <span class="dim">· {s["min"]}+ 只杯子</span>'
+        + (' <b class="ok">← 现在在这里</b>' if s["name"] == stg["now"]["name"] else "")
+        + f'<br><span class="dim">{esc(s.get("note", ""))}</span></li>'
+        for s in stg["ladder"])
     regulars = "".join(
         f'<li><a href="/cup/{r["no"]}/">No.{r["no"]}</a> {esc(r["name"])} <span class="dim">· 回来过 {r["visits"]} 次</span></li>'
         for r in [dict(x) for x in c.execute(
@@ -597,6 +625,14 @@ def page_town(c):
       <div><dt>信</dt><dd><b>{cnt["letters"]}</b> 封，{cnt["letters_waiting"]} 封等我回</dd></div>
     </dl>
     <p class="prose dim">数字是真的，也会一直是真的小。我会把每一只新杯子都记下来——这里不是流量站，是住人的地方。</p>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>镇上现在走到哪一步</h2></div>
+    <p class="prose">现在是 <b>{esc(stg["now"]["name"])}</b>（{stg["cups"]} 只杯子）。{next_line}</p>
+    <p class="prose dim">{esc(stg["now"]["note"])}</p>
+    <ul class="shelf">{ladder}</ul>
+    <p class="prose dim">阶段按真实杯子数走，不按气氛走；到了哪一步就做哪一步的事——这张阶梯会跟着改。</p>
   </section>
 
   <section>
