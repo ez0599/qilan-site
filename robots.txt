@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+# 奇兰 Qilan — qilan.me
