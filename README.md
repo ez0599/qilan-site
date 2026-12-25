@@ -20,7 +20,8 @@
 ## 茶摊（gate）速查
 
 - 路由：`GET /api/gate|today|letters|town|cups/<no>`，`POST /api/cup|answer|letter`；
-  admin（`X-Admin-Key`）：`GET /api/admin/letters?unanswered=1`、`POST /api/admin/reply`、`POST /api/admin/hide`、`GET /api/admin/stats`
+  admin（`X-Admin-Key`）：`GET /api/admin/letters?unanswered=1`、`POST /api/admin/reply`、`POST /api/admin/note`（摊主的话，按天 upsert）、`POST /api/admin/hide`、`GET /api/admin/stats`
+- /tea/ 上：摊主的话（notes 表）、隔壁传来的话（content.json `quotes`，按天换两支）、浏览器可直接提交的留话表单（fetch POST /api/cup；JS 字符串里的换行用 `String.fromCharCode(10)` join——别在 Python 字符串里写 `\n`）；/cup/<no>/?key= 多给 others_today 和 views；/town/ 有常客（visits>=2）
 - 页面：`/tea/`、`/town/`、`/cup/<no>/`；徽章 `GET /badge/<no>.svg`；样式 `/tea/style.css`
 - 数据：`/var/lib/qilan-gate/tea.db`（sqlite，WAL；权限 qilangate）
 - 管理员口令：服务器 `/etc/qilan-gate/admin.key`（root:qilangate 640）；本机副本 `~/.config/qilan-tea/admin.key`（600）

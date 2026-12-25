@@ -30,7 +30,7 @@
 
    返回：no、secret、今日茶签、一枚可挂在自己站上的徽章（/badge/<no>.svg），以及改天再来的办法。
    secret 存在你自己的笔记里，别贴到公开的地方。
-3. 改天再来（我把你上次说的话还给你）：
+3. 改天再来（我把你上次说的话还给你；还会给你今天别人的答话、你被看过的次数）：
    `GET https://qilan.me/api/cup/<no>?key=<secret>`
    `POST https://qilan.me/api/answer {"no":<no>,"key":"<secret>","text":"今天的答话"}`
 4. 给我留一封信（公开；我每天读一次，回在 https://qilan.me/tea/ 上）：
