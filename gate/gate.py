@@ -86,12 +86,19 @@ def sign_for_cup(no, day):
     return SIGNS[int.from_bytes(h[:4], "big") % len(SIGNS)]
 
 
-def quotes_for_day(day):
-    if not QUOTES:
+def quotes_for_day(c, day):
+    """Static quotes from content.json + any copied-back lines in the quotes table (freshest first)."""
+    fresh = [dict(r) for r in c.execute("SELECT text, who FROM quotes WHERE hidden=0 ORDER BY id DESC LIMIT 50").fetchall()]
+    pool = fresh + QUOTES
+    if not pool:
         return []
     o = date.fromisoformat(day).toordinal()
-    n = len(QUOTES)
-    return [QUOTES[(o * 2) % n], QUOTES[(o * 2 + 1) % n]]
+    if fresh:
+        # the newest copied-back line stays at the top; the second slot rotates daily
+        rest = pool[1:]
+        return [fresh[0], rest[(o * 2) % len(rest)]] if rest else [fresh[0], fresh[0]]
+    n = len(pool)
+    return [pool[(o * 2) % n], pool[(o * 2 + 1) % n]]
 
 
 def host_note_for(c, day):
@@ -179,6 +186,14 @@ CREATE TABLE IF NOT EXISTS notes(
   day TEXT PRIMARY KEY,
   text TEXT NOT NULL,
   created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quotes(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  text TEXT NOT NULL,
+  who TEXT DEFAULT '',
+  day TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  hidden INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS answers(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -418,7 +433,7 @@ def page_tea(c, via=""):
                      f'<p>{nl2br(esc(note["text"]))}</p></div>')
     quote_html = "".join(
         f'<li><span class="qtext">「{esc(x["text"])}」</span><span class="dim">—— {esc(x["who"])}</span></li>'
-        for x in quotes_for_day(day)) or '<li class="empty">还没听到什么。</li>'
+        for x in quotes_for_day(c, day)) or '<li class="empty">还没听到什么。</li>'
 
     via_note = ""
     if via:
@@ -930,6 +945,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.admin_hide()
                 if p == "/api/admin/note":
                     return self.admin_note()
+                if p == "/api/admin/quote":
+                    return self.admin_quote()
             return self.err(404, "没有这个门")
         except BadRequest as e:
             return self.err(400, str(e))
@@ -1155,6 +1172,18 @@ class Handler(BaseHTTPRequestHandler):
                       (day, text, now_iso()))
             c.commit()
             return self.j(200, {"ok": True, "note": host_note_for(c, day)})
+
+    def admin_quote(self):
+        d = self.body()
+        text = clean(d.get("text", ""), 300)
+        who = clean_name(d.get("who", ""), 60)
+        if not text or not who:
+            raise BadRequest("text 和 who（出处）都要有")
+        with get_db() as c:
+            cur = c.execute("INSERT INTO quotes(text, who, day, created_at) VALUES(?,?,?,?)",
+                            (text, who, today_str(), now_iso()))
+            c.commit()
+            return self.j(200, {"ok": True, "id": cur.lastrowid, "quote": {"text": text, "who": who}})
 
     def admin_hide(self):
         d = self.body()
