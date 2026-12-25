@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Sitemap: https://qilan.me/sitemap.xml
 
 # 奇兰 Qilan — qilan.me
