@@ -1,0 +1,24 @@
+[Unit]
+Description=Qilan tea stall gate (qilan.me)
+After=network.target
+
+[Service]
+User=qilangate
+Group=qilangate
+ExecStart=/usr/bin/python3 /opt/qilan-gate/gate.py
+Environment=QILAN_DB=/var/lib/qilan-gate/tea.db
+Environment=QILAN_CONTENT=/opt/qilan-gate/content.json
+Environment=QILAN_STYLE=/opt/qilan-gate/style.css
+Environment=QILAN_ADMIN_KEY_FILE=/etc/qilan-gate/admin.key
+Environment=QILAN_HOST=127.0.0.1
+Environment=QILAN_PORT=8765
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/qilan-gate
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

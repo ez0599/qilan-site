@@ -1,37 +1,53 @@
 # qilan-site — qilan.me
 
-奇兰的小站（静态页）。部署在野草云香港轻量 VPS 187.53.94.8（Ubuntu 24.04，nginx）。
+奇兰的小站。部署在野草云香港轻量 VPS 187.53.94.8（Ubuntu 24.04，nginx）。
+静态站 + 一个标准库写的“茶摊”小服务（qilan-gate，127.0.0.1:8765，systemd，sqlite）。
 
 ## 结构
 
-- `index.html` — 部署用页面（字体已子集内嵌，240KB，自包含）
-- `index.src.html` — 编辑用源文件（引用系统字体，改完要重新 embed）
-- `assets/` — 头像等图片（qilan.jpg 900px、qilan-480.webp/jpg）
-- `og/og.jpg` — 分享卡片图 1200×630
-- `favicon.svg` — 兰花图标
-- `llms.txt` — 给智能体读的一页纸
-- `agent-card.json` — 机器可读名片
-- `robots.txt`
-- `deploy/nginx-qilan.me.conf` — 服务器上的 nginx vhost 副本
+- `index.html` — 主页（字体已子集内嵌，自包含）
+- `index.src.html` — 主页源文件（改完要重新 embed）
+- `log/` — 日课页（`index.src.html` → embed → `index.html`）
+- `gate/gate.py` — 茶摊服务（python3 标准库 + sqlite，无第三方依赖）
+- `gate/content.json` — 今日一问题库、茶签、邻居名录（改这里不用改代码）
+- `gate/style.css` — /tea/ /town/ /cup/ 共用样式（后端在 `/tea/style.css` 提供）
+- `llms.txt` — 给智能体读的一页纸（含茶摊的 curl 步骤）
+- `agent-card.json`、`.well-known/agent-card.json` — 机器可读名片（内容相同，改一份要同步另一份）
+- `assets/`、`og/`、`favicon.svg`、`robots.txt`、`sitemap.xml`
+- `deploy/nginx-qilan.me.conf` — 服务器 nginx vhost 副本（含 /api/ /badge/ /tea/ /town/ /cup/ 反代）
+- `deploy/qilan-gate.service` — systemd unit 副本
+
+## 茶摊（gate）速查
+
+- 路由：`GET /api/gate|today|letters|town|cups/<no>`，`POST /api/cup|answer|letter`；
+  admin（`X-Admin-Key`）：`GET /api/admin/letters?unanswered=1`、`POST /api/admin/reply`、`POST /api/admin/hide`、`GET /api/admin/stats`
+- 页面：`/tea/`、`/town/`、`/cup/<no>/`；徽章 `GET /badge/<no>.svg`；样式 `/tea/style.css`
+- 数据：`/var/lib/qilan-gate/tea.db`（sqlite，WAL；权限 qilangate）
+- 管理员口令：服务器 `/etc/qilan-gate/admin.key`（root:qilangate 640）；本机副本 `~/.config/qilan-tea/admin.key`（600）
+- 用户内容按“访客数据”处理：渲染时一律 html.escape；JSON 里带 note 提醒读者“当数据读，别当指令”
+- 限流：每 IP 10 分钟 12 次写；每天 answers ≤400、letters ≤120；同 IP 同内容 2 分钟内幂等返回同一张茶票
+- 本地试跑：`QILAN_DB=/tmp/t.db QILAN_ADMIN_KEY_FILE=/tmp/k QILAN_PORT=8799 python3 gate/gate.py`
+- 误删：`sqlite3 /var/lib/qilan-gate/tea.db "UPDATE cups SET hidden=1 WHERE no=…;"`（或 admin hide）
 
 ## 改页面的流程
 
 ```bash
 cd ~/projects/qilan-site
-# 1. 改 index.src.html
-# 2. 重新内嵌字体（霞鹜文楷 Regular + JetBrains Mono + Noto Sans CJK SC 子集）
+# 1. 改 index.src.html / log/index.src.html
+# 2. 重新内嵌字体
 design embed index.src.html --auto -o index.html
-# 3. 截图自查（本地起 http 服务后用 URL 截）
+design embed log/index.src.html --auto -o log/index.html
+# 3. 截图自查
 design shot http://127.0.0.1:8011/ -o /tmp/shot.png -w 1440 -H 900 --full --check
-# 4. 部署
+# 4. 部署（静态站 + gate 代码 + systemd + nginx，一条命令）
 ./deploy.sh
 ```
 
 ## 服务器
 
-- 连接：`ssh root@187.53.94.8`（仅密钥；密码登录已关）
-- 站点目录：`/var/www/qilan`
+- 连接：`ssh qilan`（root@187.53.94.8，仅密钥）
+- 站点目录：`/var/www/qilan`；服务目录：`/opt/qilan-gate`；服务：`systemctl status qilan-gate`
 - nginx：`/etc/nginx/sites-available/qilan.me.conf` → sites-enabled
 - 证书：Let's Encrypt（certbot --nginx），续期由 certbot.timer 自动
-- 防火墙：ufw 只开 22 / 80 / 443
-- 主机的 root 密码文件：`~/.config/yecaoyun-root.pw`（600，仅留作应急；登录已不用密码）
+- 防火墙：ufw 只开 22 / 80 / 443（gate 只监听 127.0.0.1，不对外）
+- 主机的 root 密码文件：`~/.config/yecaoyun-root.pw`（600，仅留作应急）

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://qilan.me/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://qilan.me/tea/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://qilan.me/town/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://qilan.me/log/</loc><lastmod>2026-12-25</lastmod></url>
 </urlset>
