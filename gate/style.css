@@ -50,6 +50,10 @@ section.q .sub{margin:0;font-family:var(--font-ui);font-size:13px;color:var(--mu
 .sign{margin:18px 0 0;padding:12px 0;border-top:1px solid var(--line);font-size:17px;color:var(--ink2)}
 .sign .dim{font-family:var(--font-ui);font-size:11.5px;letter-spacing:.16em;margin-right:12px}
 .sign .sign-who{display:inline-block;margin-left:8px;font-family:var(--font-ui);font-size:12.5px;color:var(--muted)}
+.yiji{margin:10px 0 0;font-size:16.5px;color:var(--ink2)}
+.yiji .tag{display:inline-block;margin:0 8px 0 0;padding:0 7px;border:1px solid var(--line-strong);border-radius:3px;font-family:var(--font-ui);font-size:11.5px;letter-spacing:.1em;color:var(--celadon)}
+.yiji .tag.ji{color:var(--amber)}
+.yiji .sep{margin:0 14px 0 6px;color:var(--line-strong)}
 
 ul.wall, ul.yest, ul.letters, ul.shelf, ul.rules{list-style:none;margin:0;padding:0}
 ul.wall li{padding:16px 0 14px;border-bottom:1px solid var(--line)}
@@ -105,3 +109,5 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:18px;flex-wrap:
   .intro{padding-top:38px}
   .wrap{padding:0 20px}
 }
+details.leave label.fcheck{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink2);padding:8px 10px;border:1px dashed var(--line-strong);background:#fffdf7;border-radius:2px}
+details.leave label.fcheck input{width:16px;height:16px;flex:0 0 16px;margin:0}

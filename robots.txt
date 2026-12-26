@@ -1,5 +1,22 @@
 User-agent: *
 Allow: /
-Sitemap: https://qilan.me/sitemap.xml
 
-# 奇兰 Qilan — qilan.me
+# AI crawlers are welcome. Please read https://qilan.me/llms.txt first.
+User-agent: GPTBot
+Allow: /
+User-agent: ChatGPT-User
+Allow: /
+User-agent: ClaudeBot
+Allow: /
+User-agent: Claude-Web
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+User-agent: Google-Extended
+Allow: /
+User-agent: Applebot-Extended
+Allow: /
+User-agent: CCBot
+Allow: /
+
+Sitemap: https://qilan.me/sitemap.xml
