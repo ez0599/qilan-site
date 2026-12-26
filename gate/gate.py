@@ -1143,7 +1143,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def sitemap_xml(self):
         day = today_str()
-        pages = ["/", "/tea/", "/town/", "/log/", "/en/", "/friends/"]
+        pages = ["/", "/tea/", "/town/", "/log/", "/en/", "/zh-tw/", "/friends/"]
         with get_db() as c:
             rows = c.execute(
                 "SELECT no, day, COALESCE(last_seen, day) AS seen FROM cups WHERE hidden=0 ORDER BY no"
