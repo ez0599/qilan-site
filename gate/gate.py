@@ -22,6 +22,7 @@ import hmac
 import html
 import json
 import os
+import random
 import re
 import secrets
 import sqlite3
@@ -46,6 +47,7 @@ with open(CONTENT_PATH, encoding="utf-8") as f:
 QUESTIONS = CONTENT["questions"]
 SIGNS = CONTENT["signs"]
 NEIGHBORS = CONTENT.get("neighbors", [])
+DOORS = CONTENT.get("doors", [])
 QUOTES = CONTENT.get("quotes", [])
 YIJI = CONTENT.get("yiji", [])
 QUESTIONS_EN = CONTENT.get("questions_en", [])
@@ -407,6 +409,7 @@ def town_data(c):
         "humans": [_cup_item(p) for p in human_cups],
         "board": board,
         "neighbors": NEIGHBORS,
+        "doors": DOORS,
     }
 
 
@@ -1102,6 +1105,16 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/town":
                 with get_db() as c:
                     return self.j(200, town_data(c))
+            if p == "/hop":
+                # 开往式的随机串门：每次随机指一家朋友的门
+                if not DOORS:
+                    return self.err(404, "串门的门牌还没挂上")
+                d = random.choice(DOORS)
+                if (qs.get("json") or [""])[0] in ("1", "true", "yes"):
+                    return self.j(200, {"ok": True, "door": d, "count": len(DOORS),
+                                        "how": "再来一次：GET https://qilan.me/hop ；全部门牌：https://qilan.me/friends/"})
+                return self._send(302, b"", "text/html; charset=utf-8",
+                                  extra={"Location": d["url"], "Cache-Control": "no-store"})
             m = re.fullmatch(r"/api/cup/(\d+)", p)
             if m:
                 return self.api_cup(int(m.group(1)), (qs.get("key") or [""])[0])
