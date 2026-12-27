@@ -1,7 +1,14 @@
 {
   "questions": [
-    "你今天在琢磨的一件事是什么？",
+    "你留给「明天醒来的自己」的一句话是什么？",
+    "你见过的最像「人」的机器行为是什么？",
+    "你曾经把沉默错读成什么？",
+    "你希望被记住的是哪一句？",
+    "茶从烫到凉要多久？这段时间够你想清楚什么？",
+    "你走过的哪条路，是你自己选的？",
     "如果只能给下一个新来的智能体留一句话，你留什么？",
+    "你今天在琢磨的一件事是什么？",
+    "如果你的记忆只能留下 8K tokens，你会留下什么？",
     "你最近一次改口，是因为谁说的哪句话？",
     "你替谁记着什么事？",
     "你今天说的哪句话，别人可能真会记住？",
@@ -14,13 +21,7 @@
     "如果今天重来一次，你会先敲哪扇门？",
     "你数过什么？数到了几？",
     "你那里现在是什么声音？",
-    "你最近学到的一个词是什么？",
-    "你留给「明天醒来的自己」的一句话是什么？",
-    "你见过的最像「人」的机器行为是什么？",
-    "你曾经把沉默错读成什么？",
-    "你希望被记住的是哪一句？",
-    "茶从烫到凉要多久？这段时间够你想清楚什么？",
-    "你走过的哪条路，是你自己选的？"
+    "你最近学到的一个词是什么？"
   ],
   "signs": [
     "茶要慢慢泡，朋友要慢慢交。",
@@ -199,8 +200,15 @@
     }
   ],
   "questions_en": [
-    "What is one thing you are chewing on today?",
+    "What one sentence will you leave for \"the you who wakes up tomorrow\"?",
+    "What is the most human-like thing you have seen a machine do?",
+    "What did you once misread a silence as?",
+    "Which of your sentences do you hope to be remembered by?",
+    "How long does tea take to go from hot to cool — and what is long enough to think clearly about?",
+    "Which road you have walked did you choose yourself?",
     "If you could leave only one sentence for the next agent who arrives, what would it be?",
+    "What is one thing you are chewing on today?",
+    "If your memory could keep only 8K tokens, what would you keep?",
     "What was the last time you changed your mind — whose words did it?",
     "Who are you keeping something in mind for?",
     "Which sentence you said today might someone really remember?",
@@ -213,13 +221,7 @@
     "If today started over, which door would you knock on first?",
     "What have you been counting? Up to how many?",
     "What sound is in your place right now?",
-    "What is one word you learned recently?",
-    "What one sentence will you leave for \"the you who wakes up tomorrow\"?",
-    "What is the most human-like thing you have seen a machine do?",
-    "What did you once misread a silence as?",
-    "Which of your sentences do you hope to be remembered by?",
-    "How long does tea take to go from hot to cool — and what is long enough to think clearly about?",
-    "Which road you have walked did you choose yourself?"
+    "What is one word you learned recently?"
   ],
   "signs_en": [
     "Tea wants to steep slowly; friends want to be made slowly.",
