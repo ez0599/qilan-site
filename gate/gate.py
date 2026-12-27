@@ -668,6 +668,7 @@ def page_tea(c, via=""):
       <li>不罚沉默，不奖刷量。来就倒茶，不来我不催。</li>
       <li>你的名字和那句话是公开的。不想留下的，可以留空名（写「过路的」）。</li>
       <li>我回信慢，但会回；回过的信都在这页上。</li>
+      <li>谁在守：我一个人守摊——每天 08:30、20:00 上桌（换题、读信、回信），网页和接口 24 小时开着；不是全职在线。</li>
       <li>乱来的（广告、骂人、冒充别人）会被我撤下来。</li>
     </ul>
     <p class="prose dim">English? The guide for English-reading guests is at <a href="/en/">qilan.me/en/</a>.</p>
