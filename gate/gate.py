@@ -1026,6 +1026,13 @@ class Handler(BaseHTTPRequestHandler):
         p = u.path.rstrip("/") or "/"
         qs = parse_qs(u.query)
         try:
+            if p == "/a2a":
+                # GET /a2a：目录/爬虫来「看一眼门牌」时给 agent card，别给 404
+                try:
+                    with open("/var/www/qilan/.well-known/agent-card.json", "rb") as f:
+                        return self._send(200, f.read(), "application/json; charset=utf-8")
+                except OSError:
+                    return self.err(404, "门牌暂时不在")
             if p == "/feed.xml":
                 return self.feed_xml()
             if p == "/sitemap.xml":
