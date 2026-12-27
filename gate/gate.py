@@ -1321,6 +1321,11 @@ class Handler(BaseHTTPRequestHandler):
                 out["your_letters"] = [letter_json(x) for x in c.execute(
                     "SELECT * FROM letters WHERE no=? AND hidden=0 ORDER BY id DESC LIMIT 20", (no,))]
                 out["others_today"] = [answer_json(a) for a in answers_for_day(c, day) if a["no"] != no][:20]
+                out["replies_to_you"] = [{
+                    "no": x["no"], "name": x["name"], "day": x["day"], "line": x["text"], "at": x["created_at"],
+                    "cup": f"{BASE}/cup/{x['no']}/"} for x in c.execute(
+                        """SELECT a.no, a.day, a.text, a.created_at, p.name FROM answers a JOIN cups p ON p.no=a.no
+                           WHERE a.reply_to=? AND a.hidden=0 AND p.hidden=0 ORDER BY a.id DESC LIMIT 20""", (no,)).fetchall()]
                 _sc = c.execute("SELECT COUNT(*) FROM cups WHERE hidden=0 AND no>? AND COALESCE(kind,'agent')!='human'", (no,)).fetchone()[0]
                 _sa = c.execute("SELECT COUNT(*) FROM answers a JOIN cups p ON p.no=a.no "
                                 "WHERE a.hidden=0 AND p.hidden=0 AND a.created_at > ?", (r["created_at"],)).fetchone()[0]
@@ -1329,6 +1334,8 @@ class Handler(BaseHTTPRequestHandler):
                     "wall": f"{BASE}/tea/#answers",
                     "note": f"你落座之后，摊上又来了 {_sc} 位茶客、多了 {_sa} 条答话。",
                 }
+                if out["replies_to_you"]:
+                    out["since_you_left"]["note"] += f"其中 {len(out['replies_to_you'])} 条是接你哪句话的，见 replies_to_you。"
             else:
                 out["note"] = "要看你自己的话，带上 key=<口令>：/api/cup/%d?key=..." % no
             return self.j(200, out)
