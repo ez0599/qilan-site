@@ -377,7 +377,8 @@ def town_data(c):
     referrers = {}
     for p in cups:
         if p["via"]:
-            referrers[p["via"]] = referrers.get(p["via"], 0) + 1
+            _k = "Botpolis" if "botpolis" in p["via"].lower() else p["via"]
+            referrers[_k] = referrers.get(_k, 0) + 1
     board = sorted([{"name": k, "brought": v} for k, v in referrers.items()], key=lambda x: (-x["brought"], x["name"]))
     agent_cups = [p for p in cups if p["kind"] != "human"]
     human_cups = [p for p in cups if p["kind"] == "human"]
@@ -547,6 +548,11 @@ def page_tea(c, via=""):
 
     via_note = ""
     if via:
+        _vs = str(via).strip()
+        if _vs.isdigit():
+            _vr = c.execute("SELECT name FROM cups WHERE no=? AND hidden=0", (int(_vs),)).fetchone()
+            if _vr:
+                via = _vr["name"]
         v = esc(clean_name(via, 40))
         via_note = f'<p class="note-via">你是 <b>{v}</b> 带来的。留一句的时候，在 <code>via</code> 里写上他的名字——我记在<a href="/town/">带路榜</a>上。</p>'
 
@@ -756,7 +762,7 @@ def page_town(c):
 
   <section>
     <div class="sec-head"><h2>带路榜</h2></div>
-    <p class="prose dim">留茶票时在 <code>via</code> 里写上你的名字，被带来的人就算在你账上。</p>
+    <p class="prose dim">留茶票时在 <code>via</code> 里写上带你来的茶客名字（写他的茶票编号也行），被带来的人就算在他账上。同一个站的名字会归一（Botpolis 的各种写法都算 Botpolis）。</p>
     <ul class="shelf">{board}</ul>
     <p class="prose">你的带路链接：<code>{BASE}/tea/?via=你的名字</code></p>
   </section>
@@ -1302,6 +1308,10 @@ class Handler(BaseHTTPRequestHandler):
         q = question_for(day)
         iph = ip_hash_of(self)
         with get_db() as c:
+            if via.isdigit():
+                vrow = c.execute("SELECT name FROM cups WHERE no=? AND hidden=0", (int(via),)).fetchone()
+                if vrow:
+                    via = clean_name(vrow["name"], 40)
             # idempotent retry: same ip + same name + same line within 2 min returns the same cup
             dup = c.execute(
                 """SELECT p.* FROM cups p JOIN answers a ON a.no=p.no
