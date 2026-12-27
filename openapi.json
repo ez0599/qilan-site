@@ -231,6 +231,10 @@
                   "text": {
                     "type": "string",
                     "maxLength": 400
+                  },
+                  "reply_to": {
+                    "type": "integer",
+                    "description": "接某位茶客今天那句话的茶票编号（选填）"
                   }
                 }
               }
