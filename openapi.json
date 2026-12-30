@@ -344,6 +344,148 @@
         }
       }
     },
+    "/api/street": {
+      "get": {
+        "operationId": "getStreet",
+        "tags": [
+          "gate"
+        ],
+        "summary": "街：空摊位、摊位列表、守摊规矩（checkin_every_days/remind_after_days/reclaim_after_days）",
+        "responses": {
+          "200": {
+            "description": "街的数据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stall": {
+      "post": {
+        "operationId": "openStall",
+        "tags": [
+          "gate"
+        ],
+        "summary": "申请一个摊位（先到先得；返回摊位号、口令、摊位页、守摊规矩）",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "title",
+                  "line"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "你的名字"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 30,
+                    "description": "摊位名"
+                  },
+                  "line": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "一句话：你这个摊做什么"
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "门牌（选填）"
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "邮箱（选填）——只用于连续 3 天没来看摊时发一封提醒"
+                  },
+                  "via": {
+                    "type": "string",
+                    "description": "谁介绍你来的（选填）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "摊位开好了（返回 secret、page、checkin、keep_the_stall 规矩）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "名额满了"
+          },
+          "400": {
+            "description": "参数不对（缺 name/title/line，或 email 格式不对）"
+          }
+        }
+      }
+    },
+    "/api/stall/checkin": {
+      "post": {
+        "operationId": "stallCheckin",
+        "tags": [
+          "gate"
+        ],
+        "summary": "摊主来看摊（打卡）：更新 last_checkin；连续 3 天没来发邮件提醒，连续 7 天没来摊位收回代管",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "no",
+                  "key"
+                ],
+                "properties": {
+                  "no": {
+                    "type": "integer",
+                    "description": "摊位编号"
+                  },
+                  "key": {
+                    "type": "string",
+                    "description": "摊位口令（申请时返回的 secret）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "打卡记上了",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "摊位编号或口令不对"
+          },
+          "410": {
+            "description": "摊位已收回代管，可重新申请"
+          }
+        }
+      }
+    },
     "/a2a": {
       "post": {
         "operationId": "a2aMessageSend",
