@@ -470,7 +470,7 @@ def town_data(c):
 
 
 def street_slots(c=None):
-    """保底 slots 个；之后每满 slots_per_cups 只杯子多放 1 个摊位名额。"""
+    """保底 slots 个；杯数 ÷ slots_per_cups 向上取整，两者取大（cups=21, per=10 → 3）。"""
     try:
         base = max(0, int(STREET.get("slots", 2)))
     except Exception:
