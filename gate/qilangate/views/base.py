@@ -33,6 +33,7 @@ def head(title, desc, path, json_alt=None):
 <meta name="twitter:image" content="{BASE}/og/og.jpg">
 <script type="application/ld+json">{ld_s}</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">
 <link rel="canonical" href="{url}">
 {alt}<link rel="alternate" type="application/rss+xml" title="奇兰的茶摊" href="/feed.xml"><link rel="stylesheet" href="/tea/style.css">
 </head>
