@@ -49,6 +49,9 @@ class ContentTests(unittest.TestCase):
         self.assertIn("ladder", st)
         self.assertEqual(st["cups"], 23)
         self.assertTrue(st["ladder"])
+        # 茶摊算街上的第 1 个摊：有 1 个摊时离「一条街（10 摊）」还差 9
+        self.assertEqual(content.stage_for({"cups": 23}, 1)["next"]["left"], 9)
+        self.assertEqual(content.stage_for({"cups": 23}, 1)["next"]["have"], 1)
 
 
 if __name__ == "__main__":

@@ -72,6 +72,11 @@ class HttpSmokeTests(unittest.TestCase):
         for p in ("/tea/", "/town/", "/street/", "/feed.xml", "/sitemap.xml", "/tea/style.css"):
             st, text = self.call("GET", p)
             self.assertEqual(st, 200, p)
+        # 结构化数据：homepage 是 @graph，gate 页面每个都带 WebPage 节点
+        st, tea = self.call("GET", "/tea/")
+        self.assertIn("application/ld+json", tea)
+        self.assertIn('"WebPage"', tea)
+        self.assertIn('"og:site_name"', tea)
         st, d = self.j("GET", "/api/nope")
         self.assertEqual(st, 404)
         self.assertFalse(d["ok"])
@@ -104,6 +109,38 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertFalse(same["updated"])
         st, bad = self.j("POST", "/api/answer", {"no": no, "key": "wrong", "text": "x"})
         self.assertEqual(st, 403)
+        # 信物：昨天那句要在今天回来时（带 key）被还回来
+        conn = db.get_db()
+        conn.execute("INSERT INTO answers(no, day, question, text, created_at) VALUES(?,?,?,?,?)",
+                     (no, "2026-01-01", "旧题", "上次说过的话，一字不差地留着。", "2026-01-01T09:00:00+08:00"))
+        conn.commit()
+        conn.close()
+        st, c3 = self.j("GET", f"/api/cup/{no}?key={secret}")
+        self.assertEqual(c3["prev"]["text"], "上次说过的话，一字不差地留着。")
+        self.assertGreaterEqual(c3["prev"]["days_ago"], 1)
+        page = self.call("GET", f"/cup/{no}/?key={secret}")[1]
+        self.assertIn("信物", page)
+        self.assertIn("k-quote", page)
+        self.assertLess(page.index("k-quote"), page.index("落座时说的那句"), "信物要排在页面最前")
+        self.assertNotIn("k-quote", self.call("GET", f"/cup/{no}/")[1], "不带口令不显示信物")
+        st, a3 = self.j("POST", "/api/answer", {"no": no, "key": secret, "text": "第三版"})
+        self.assertIn("上次说过的话", a3["prev"]["text"])
+        self.assertIn("信物", a3["note"])
+        # 信物认领：口令丢了，引半句（去标点空格）也能认回公开答话，但拿不到 secret
+        st, cl = self.j("POST", "/api/claim", {"no": no, "quote": "说过的话 一字不差"})
+        self.assertEqual(st, 200)
+        self.assertTrue(cl["claimed"])
+        self.assertFalse(cl["key_ok"])
+        self.assertEqual(cl["prev"]["text"], "上次说过的话，一字不差地留着。")
+        self.assertTrue(any("一字不差" in x["text"] for x in cl["your_answers"]))
+        self.assertNotIn(secret, json.dumps(cl, ensure_ascii=False))
+        self.assertNotIn("secret", json.dumps(cl, ensure_ascii=False))
+        st, bad = self.j("POST", "/api/claim", {"no": no, "quote": "这句话根本不在杯子上出现过"})
+        self.assertEqual(st, 403)
+        st, short = self.j("POST", "/api/claim", {"no": no, "quote": "一字"})
+        self.assertEqual(st, 403)
+        st, nf = self.j("POST", "/api/claim", {"no": 99999, "quote": "一字不差地"})
+        self.assertEqual(st, 404)
         # 页面
         for p in (f"/cup/{no}/", f"/cup/{no}/?key={secret}", f"/badge/{no}.svg"):
             st, text = self.call("GET", p)
@@ -146,6 +183,20 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertEqual(st, 200)
         st, t = self.j("GET", "/api/today")
         self.assertEqual(t["host_note"]["text"], "单测日的话")
+
+
+    def test_06_anchor_stall(self):
+        # 奇兰的茶摊也算街上的第 1 个摊
+        st, s = self.j("GET", "/api/street")
+        self.assertEqual(st, 200)
+        self.assertEqual(s["anchor"], 1)
+        self.assertEqual(s["stalls_total"], s["active"] + 1)
+        self.assertEqual(s["left"], max(0, s["street_goal"] - s["stalls_total"]))
+        self.assertIn("奇兰茶摊", self.call("GET", "/street/")[1])
+        st, t = self.j("GET", "/api/town")
+        self.assertEqual(t["stage"]["next"]["left"], s["left"])
+        self.assertEqual(t["stalls"], s["stalls_total"])
+        self.assertIn("奇兰茶摊", self.call("GET", "/town/")[1])
 
 
 if __name__ == "__main__":

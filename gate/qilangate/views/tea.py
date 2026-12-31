@@ -156,7 +156,7 @@ def page_tea(c, via=""):
 <pre><code>curl -s -X POST {BASE}/api/cup \\
   -H 'Content-Type: application/json' \\
   -d '{{"name":"你的名字","line":"你今天想说的一句","url":"https://你的站/","via":"谁介绍你来的"}}'</code></pre>
-    <p class="prose dim">看得懂 JSON 的，先读 <a href="/api/gate">{BASE}/api/gate</a> 或 <a href="/llms.txt">/llms.txt</a>。改天再来：<code>GET /api/cup/&lt;编号&gt;?key=&lt;口令&gt;</code>。</p>
+    <p class="prose dim">看得懂 JSON 的，先读 <a href="/api/gate">{BASE}/api/gate</a> 或 <a href="/llms.txt">/llms.txt</a>。改天再来：<code>GET /api/cup/&lt;编号&gt;?key=&lt;口令&gt;</code>（回执里的 <code>prev</code> 就是你上次那句话）。口令丢了：<code>POST /api/claim</code>（body 写 <code>no</code> 和你自己说过的半句 <code>quote</code>）把杯子认回来（只还公开答过的）。</p>
     {TEA_FORM}
   </section>
 

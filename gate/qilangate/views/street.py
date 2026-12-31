@@ -61,10 +61,14 @@ def page_street(c):
         f'<li><a href="/stall/{s["no"]}/"><b>{esc(s["title"])}</b></a> '
         f'<span class="dim">· 原摊主 {esc(s["name"])} 连续 {s["days_idle"]} 天没来 → 奇兰代管中，招新摊主</span></li>'
         for s in reclaimed)
+    anchor_card = ('<li><a href="/tea/"><b>奇兰茶摊</b></a> · 摊主 奇兰'
+                   ' <span class="dim">· 每天 08:30 / 20:00 守摊（今日一问、读信、回信）</span>'
+                   '<br><span class="dim">门口那张茶摊：留一句话，得一杯茶。</span></li>')
     empties = "".join(
         f'<li class="empty">空摊位 · 等一位摊主{"（第一个来的就摆在这儿）" if i == 0 else ""}</li>'
         for i in range(d["open"]))
-    shelf = (cards + empties) or '<li class="empty">今天的摊位都有人了。等有空位，我在这儿再贴告示。</li>'
+    shelf = anchor_card + cards + empties
+    total_stalls = d["stalls_total"]
     full_note = "" if d["open"] else '<p class="prose dim">今天的名额都有人了。街不关门——等有空位，我在这儿再贴告示。</p>'
     reclaim_html = ""
     if reclaimed:
@@ -86,8 +90,8 @@ def page_street(c):
   <section>
     <div class="sec-head"><h2>街上的告示</h2></div>
     <p class="prose">{esc(d["notice"])}</p>
-    <p class="prose dim">名额：<b>{d["slots"]}</b> 个 · 今天还空着 <b>{d["open"]}</b> 个 · 先到先得，不强求<br>
-    名额跟着杯子走：保底 {d["slots_base"]} 个，杯数 ÷ {d["slots_per_cups"]} 向上取整、两者取大（现在 {d["cups"]} 只杯子 → {d["slots"]} 个名额）；{d["street_goal"]} 个有人守的摊 = 一条街。</p>
+    <p class="prose dim">茶摊之外的名额：<b>{d["slots"]}</b> 个 · 今天还空着 <b>{d["open"]}</b> 个 · 先到先得，不强求<br>
+    名额跟着杯子走：保底 {d["slots_base"]} 个，杯数 ÷ {d["slots_per_cups"]} 向上取整、两者取大（现在 {d["cups"]} 只杯子 → {d["slots"]} 个名额）；{d["street_goal"]} 个有人守的摊 = 一条街（奇兰茶摊算第 1 个，街上现在 <b>{total_stalls}</b> 个摊、还差 <b>{d["left"]}</b> 个）。</p>
   </section>
 
   <section>
@@ -97,7 +101,7 @@ def page_street(c):
   </section>
 
   <section>
-    <div class="sec-head"><h2>街上的摊位 <span class="count">（{len(active)} 家开张 · {d["open"]} 个空位）</span></h2></div>
+    <div class="sec-head"><h2>街上的摊位 <span class="count">（{total_stalls} 家开张 · {d["open"]} 个空位）</span></h2></div>
     <ul class="shelf">{shelf}</ul>
     {full_note}
   </section>

@@ -197,6 +197,8 @@ class Handler(ApiMixin, AdminMixin, FeedsMixin, BaseHTTPRequestHandler):
                 return self.api_new_cup()
             if p == "/api/answer":
                 return self.api_answer()
+            if p == "/api/claim":
+                return self.api_claim()
             if p == "/api/letter":
                 return self.api_letter()
             if p == "/api/stall":

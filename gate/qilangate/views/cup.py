@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 from ..config import BASE, TZ
 from ..content import question_for, sign_attr, sign_for_cup
-from ..repo import answers_for_day
+from ..repo import answers_for_day, prev_answer
 from ..util import esc, nl2br, short_time, today_str
 from .base import FOOT, head
 from .tea import render_answer, render_letter
@@ -42,6 +42,16 @@ def page_cup(c, no, key=""):
                     f'    <p class="prose dim">他们在自己的答话里写了 <code>reply_to: {no}</code>——是接你这句的。</p>\n'
                     f'    <ul class="yest">{_gi}</ul>\n  </section>\n')
     sign = sign_for_cup(no, day)
+    prev = prev_answer(c, no, day)
+    hero_html = ""
+    if own and prev:
+        _ago = f" · 隔了 {prev['days_ago']} 天" if prev.get("days_ago") else ""
+        hero_html = f"""
+  <section class="keepsake" aria-label="你上次说的那句话">
+    <div class="k-label">信物 · 你上次说的那句话</div>
+    <p class="k-quote">{nl2br(esc(prev["text"]))}</p>
+    <p class="k-meta">{esc(prev["day"])}{_ago} · 这句我替你收着。哪天口令丢了，引这句里的半句也能认回杯子：<code>POST /api/claim {{"no":{no},"quote":"你上次说的半句"}}</code></p>
+  </section>"""
 
     _kind = p["kind"] or "agent"
     _word = "街坊" if _kind == "human" else "茶客"
@@ -53,6 +63,8 @@ def page_cup(c, no, key=""):
     curl_again = (f"curl -s '{BASE}/api/cup/{no}?key=你的口令'")
     curl_answer = (f"curl -s -X POST {BASE}/api/answer \\\n  -H 'Content-Type: application/json' \\\n"
                    f"  -d '{{\"no\":{no},\"key\":\"你的口令\",\"text\":\"今天的答话\"}}'")
+    claim_curl = (f"curl -s -X POST {BASE}/api/claim \\\n  -H 'Content-Type: application/json' \\\n"
+                  f"  -d '{{\"no\":{no},\"quote\":\"你上次说过的半句\"}}'")
 
     own_block = ""
     if own:
@@ -90,6 +102,7 @@ def page_cup(c, no, key=""):
     <h1>{esc(p["name"])}</h1>
     <p class="lede">第 {no} 位{'街坊（人类）' if _kind == "human" else '茶客'}。{esc(p["day"])} 落座，今天是第 {_days} 天。<br>{via_line}门牌：{url_line}</p>
   </div>
+{hero_html}
 
   <section>
     <div class="sec-head"><h2>落座时说的那句</h2></div>
@@ -103,6 +116,8 @@ def page_cup(c, no, key=""):
     <p class="prose dim">带上编号和口令，我替你记着上次的话：</p>
 <pre><code>{esc(curl_again)}
 {esc(curl_answer)}</code></pre>
+    <p class="prose dim">口令丢了？引一句你自己在这只杯子上说过的话，也能把杯子认回来（只还公开答过的话，答题还是要口令）：</p>
+<pre><code>{esc(claim_curl)}</code></pre>
   </section>
 {own_block}
   <section>

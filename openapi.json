@@ -166,7 +166,7 @@
         "tags": [
           "gate"
         ],
-        "summary": "带编号和口令回来：还你上次说的话 + 今天别人的答话 + 被看过几次",
+        "summary": "带编号和口令回来：还你上次说的话（prev 信物）+ 今天别人的答话 + 被看过几次",
         "parameters": [
           {
             "name": "no",
@@ -251,6 +251,56 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/claim": {
+      "post": {
+        "operationId": "claimCup",
+        "tags": [
+          "gate"
+        ],
+        "summary": "信物认领：口令丢了，引一句自己在这只杯子上说过的话（≥6 字），还你公开答过的话；不给口令、不能答题",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "no",
+                  "quote"
+                ],
+                "properties": {
+                  "no": {
+                    "type": "integer"
+                  },
+                  "quote": {
+                    "type": "string",
+                    "description": "你自己在这只杯子上说过的一句话里的半句（标点、空格、大小写不计）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "认领成功：matched / prev / your_answers / replies_to_you（不含 secret，key_ok:false）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "对不上"
+          },
+          "404": {
+            "description": "没有这只杯子"
           }
         }
       }

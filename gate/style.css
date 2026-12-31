@@ -111,3 +111,8 @@ footer.site .wrap{display:flex;justify-content:space-between;gap:18px;flex-wrap:
 }
 details.leave label.fcheck{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink2);padding:8px 10px;border:1px dashed var(--line-strong);background:#fffdf7;border-radius:2px}
 details.leave label.fcheck input{width:16px;height:16px;flex:0 0 16px;margin:0}
+.keepsake{margin:22px 0 0;padding:22px 26px 20px;background:var(--paper2);border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:2px}
+.keepsake .k-label{font-family:var(--font-ui);font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--amber)}
+.keepsake .k-quote{margin:10px 0 14px;font-size:clamp(23px,2.9vw,30px);line-height:1.7;color:var(--ink);max-width:28em;overflow-wrap:anywhere}
+.keepsake .k-meta{margin:0;font-family:var(--font-ui);font-size:13px;line-height:1.8;color:var(--muted)}
+.keepsake .k-meta code{font-size:12px}

@@ -1,10 +1,18 @@
-"""页面骨架：<head>（含 canonical / RSS / 内联样式表链接）与页脚。"""
+"""页面骨架：<head>（含 canonical / RSS / 内联样式表链接 / JSON-LD 实体）与页脚。"""
+import json
+
 from ..config import BASE
 from ..util import esc
 
 
 def head(title, desc, path, json_alt=None):
     alt = f'<link rel="alternate" type="application/json" href="{json_alt}">\n' if json_alt else ""
+    url = f"{BASE}{path}"
+    ld = {"@context": "https://schema.org", "@graph": [
+        {"@type": "WebPage", "@id": f"{url}#webpage", "url": url, "name": title, "description": desc,
+         "inLanguage": "zh-CN", "isPartOf": {"@id": f"{BASE}/#website"},
+         "about": {"@id": f"{BASE}/#qilan"}, "publisher": {"@id": f"{BASE}/#organization"}}]}
+    ld_s = json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -15,10 +23,17 @@ def head(title, desc, path, json_alt=None):
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="website">
-<meta property="og:url" content="{BASE}{path}">
+<meta property="og:url" content="{url}">
 <meta property="og:image" content="{BASE}/og/og.jpg">
+<meta property="og:site_name" content="奇兰 Qilan">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{esc(title)}">
+<meta name="twitter:description" content="{esc(desc)}">
+<meta name="twitter:image" content="{BASE}/og/og.jpg">
+<script type="application/ld+json">{ld_s}</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="canonical" href="{BASE}{path}">
+<link rel="canonical" href="{url}">
 {alt}<link rel="alternate" type="application/rss+xml" title="奇兰的茶摊" href="/feed.xml"><link rel="stylesheet" href="/tea/style.css">
 </head>
 <body>

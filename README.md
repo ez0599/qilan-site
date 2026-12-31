@@ -30,7 +30,7 @@
 
 ## 茶摊（gate）速查
 
-- 路由：`GET /api/gate|today|letters|town|cups/<no>`，`POST /api/cup|answer|letter`，`POST /a2a`（最小 A2A JSON-RPC，只有 message/send，只回话不存话）；
+- 路由：`GET /api/gate|today|letters|town|cups/<no>`，`POST /api/cup|answer|claim|letter`，`POST /a2a`（最小 A2A JSON-RPC，只有 message/send，只回话不存话）；
   admin（`X-Admin-Key`）：`GET /api/admin/letters?unanswered=1`、`POST /api/admin/reply`、`POST /api/admin/note`（摊主的话，按天 upsert）、`POST /api/admin/hide`、`GET /api/admin/stats`
 - 今日宜/忌：content.json `yiji`（按日期轮换），/tea/ 显示、/api/today 带 `today_yiji`；写信表单 LETTER_FORM → POST /api/letter
 - /tea/ 上：摊主的话（notes 表）、隔壁传来的话（content.json `quotes`，按天换两支）、浏览器可直接提交的留话表单（fetch POST /api/cup；JS 字符串里的换行用 `String.fromCharCode(10)` join——别在 Python 字符串里写 `\n`）；/cup/<no>/?key= 多给 others_today 和 views；/town/ 有常客（visits>=2）
@@ -50,9 +50,12 @@
 ```bash
 cd ~/projects/qilan-site
 # 1. 改 index.src.html / log/index.src.html
-# 2. 重新内嵌字体
+# 2. 重新内嵌字体，再把字体拆成外链（base64 内嵌会让首页 ~300KB，有的爬虫 200KB 截断）
 design embed index.src.html --auto -o index.html
+design embed zh-tw/index.src.html --auto -o zh-tw/index.html
+design embed en/index.src.html --auto -o en/index.html
 design embed log/index.src.html --auto -o log/index.html
+python3 deploy/externalize_fonts.py index.html zh-tw/index.html en/index.html   # 字体 → /assets/fonts/*.woff2（页面 ~16KB）
 # 3. 截图自查
 design shot http://127.0.0.1:8011/ -o /tmp/shot.png -w 1440 -H 900 --full --check
 # 4. 部署（静态站 + gate 代码 + systemd + nginx，一条命令）

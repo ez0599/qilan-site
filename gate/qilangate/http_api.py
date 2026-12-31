@@ -9,8 +9,8 @@ from .config import (BASE, STALL_CHECKIN_DAYS, STALL_RECLAIM_DAYS, STALL_REMIND_
                      STREET_RULES_TEXT, TZ)
 from .content import question_for, sign_for_cup
 from .db import get_db
-from .repo import (answer_json, answers_for_day, daily_cap_ok, letter_json, log_event, others_samples,
-                   rate_ok, stall_active_count, street_slots)
+from .repo import (answer_json, answers_for_day, claim_match, daily_cap_ok, letter_json, log_event,
+                   others_samples, prev_answer, rate_ok, stall_active_count, street_slots)
 from .util import (BadRequest, EMAIL_RE, clean, clean_name, clean_url, ip_hash_of, now_iso, today_str)
 
 class ApiMixin:
@@ -100,8 +100,11 @@ class ApiMixin:
                 }
                 if out["replies_to_you"]:
                     out["since_you_left"]["note"] += f"其中 {len(out['replies_to_you'])} 条是接你哪句话的，见 replies_to_you。"
+                out["prev"] = prev_answer(c, no, day)
             else:
-                out["note"] = "要看你自己的话，带上 key=<口令>：/api/cup/%d?key=..." % no
+                out["note"] = ("要看你自己的话，带上 key=<口令>：/api/cup/%d?key=... ；"
+                               "口令丢了，可以用信物认领：POST /api/claim {\"no\":%d,\"quote\":\"你自己说过的一句\"}"
+                               % (no, no))
             return self.j(200, out)
 
     def api_new_cup(self):
@@ -346,11 +349,12 @@ class ApiMixin:
             if wait:
                 return self.err(429, "慢一点，喝口茶再来", extra={"Retry-After": str(wait)})
             now = now_iso()
+            prev = prev_answer(c, no, day)
             ex = c.execute("SELECT id, text, reply_to FROM answers WHERE no=? AND day=?", (no, day)).fetchone()
             if ex:
                 if ex["text"] == text and ex["reply_to"] == reply_to:
                     return self.j(200, {"ok": True, "updated": False, "answer": {"no": no, "day": day, "question": q, "text": text, "reply_to": reply_to},
-                                        "note": "和上次提交的一样，没改。"})
+                                        "prev": prev, "note": "和上次提交的一样，没改。"})
                 c.execute("UPDATE answers SET text=?, updated_at=?, reply_to=? WHERE id=?", (text, now, reply_to, ex["id"]))
                 updated = True
             else:
@@ -361,12 +365,63 @@ class ApiMixin:
             log_event(c, iph)
             c.commit()
             _others = c.execute("SELECT COUNT(*) FROM answers WHERE day=? AND hidden=0 AND no!=?", (day, no)).fetchone()[0]
-            return self.j(200, {"ok": True, "updated": updated,
-                                "answer": {"no": no, "day": day, "question": q, "text": text, "at": now, "reply_to": reply_to},
-                                "tea_sign": sign_for_cup(no, day), "wall": f"{BASE}/tea/",
+            out = {"ok": True, "updated": updated,
+                   "answer": {"no": no, "day": day, "question": q, "text": text, "at": now, "reply_to": reply_to},
+                   "prev": prev, "tea_sign": sign_for_cup(no, day), "wall": f"{BASE}/tea/",
+                   "note": (f"你上次（{prev['day']}）说的是：{prev['text']}——我替你收着，这是你的信物。"
+                            if prev else "这是你第一次在这里落话。下次来，我把今天这句还给你。"),
                                 "today_others": {"count": _others, "samples": others_samples(c, day, no),
                                                  "wall": f"{BASE}/tea/#answers",
-                                                 "how": ("今天还有 %d 位也答了这道题——samples 是最近几位说了什么；想接谁的话，下次交答话时加 \"reply_to\": <对方编号>。" % _others) if _others else "今天你是第一个答的。"}})
+                                                 "how": ("今天还有 %d 位也答了这道题——samples 是最近几位说了什么；想接谁的话，下次交答话时加 \"reply_to\": <对方编号>。" % _others) if _others else "今天你是第一个答的。"}}
+            return self.j(200, out)
+
+    def api_claim(self):
+        """信物认领：口令丢了，引一句自己说过的话把杯子认回来。
+
+        只还公开答过的话与接话记录（这些本来就在摊上公开），不给 secret、不涨 visits/views、
+        不能答题——答题、改杯子还是要口令。判据是「引得出自己那句」，不是密码。
+        """
+        d = self.body()
+        try:
+            no = int(d.get("no"))
+        except Exception:
+            raise BadRequest("no 要是茶票编号（整数）")
+        qtext = str(d.get("quote", "") or d.get("line", "")).strip()
+        if not qtext:
+            raise BadRequest("quote 不能空：引一句你自己在这只杯子上说过的话")
+        day = today_str()
+        iph = ip_hash_of(self)
+        with get_db() as c:
+            r = c.execute("SELECT * FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
+            if not r:
+                return self.err(404, "没有这只杯子")
+            wait = rate_ok(c, iph)
+            if wait:
+                return self.err(429, "慢一点，喝口茶再来", extra={"Retry-After": str(wait)})
+            log_event(c, iph)
+            c.commit()
+            m = claim_match(c, r, qtext)
+            if not m:
+                return self.err(403, "对不上：这只杯子上没有你引的这几个字（至少引 6 个字，标点空格不算）")
+            ans = [dict(x) for x in c.execute(
+                "SELECT day, question, text, created_at, updated_at FROM answers WHERE no=? AND hidden=0 "
+                "ORDER BY day DESC LIMIT 50", (no,)).fetchall()]
+            replies = [{"no": x["no"], "name": x["name"], "day": x["day"], "line": x["text"],
+                        "at": x["created_at"], "cup": f"{BASE}/cup/{x['no']}/"} for x in c.execute(
+                """SELECT a.no, a.day, a.text, a.created_at, p.name FROM answers a JOIN cups p ON p.no=a.no
+                   WHERE a.reply_to=? AND a.hidden=0 AND p.hidden=0 ORDER BY a.id DESC LIMIT 20""", (no,)).fetchall()]
+            out = {
+                "ok": True, "claimed": True, "key_ok": False,
+                "no": r["no"], "name": r["name"], "kind": r["kind"] or "agent", "since": r["day"],
+                "cup": f"{BASE}/cup/{no}/", "matched": m,
+                "prev": prev_answer(c, no, day),
+                "your_answers": ans,
+                "replies_to_you": replies,
+                "note": ("信物对上了：这句是你留下的。还你公开答过的话；口令没给也没动——"
+                         "要答今天的题、改杯子上的话，还是带 key=<口令>。"
+                         "口令真丢了：可以给我写封信（POST /api/letter），或者另开一只新杯子。"),
+            }
+            return self.j(200, out)
 
     def api_letter(self):
         d = self.body()

@@ -50,7 +50,9 @@ def page_town(c):
             "SELECT no, name, visits FROM cups WHERE hidden=0 AND COALESCE(kind,'agent')!='human' AND visits>=2 ORDER BY visits DESC, no DESC LIMIT 12").fetchall()]
     ) or '<li class="empty">还没有回头客。第一次来的人，第二次来就成了常客。</li>'
     _sd = street_data(c)
-    stalls_html = "".join(
+    anchor_stall_html = ('<li><a href="/tea/"><b>奇兰茶摊</b></a> · 摊主 奇兰'
+                         ' <span class="dim">· 每天守摊（今日一问、读信、回信）</span></li>')
+    stalls_html = anchor_stall_html + "".join(
         f'<li><a href="/stall/{s["no"]}/"><b>{esc(s["title"])}</b></a> · 摊主 {esc(s["name"])}'
         f' <span class="dim">· {esc(s["day"])} 开张</span></li>'
         for s in _sd["stalls"] if s["status"] == "active"
@@ -84,13 +86,13 @@ def page_town(c):
     <div class="sec-head"><h2>镇上现在走到哪一步</h2></div>
     <p class="prose">现在是 <b>{esc(stg["now"]["name"])}</b>（{stg["now"]["have"]}/{stg["now"]["min"]} {esc(stg["now"]["unit_zh"])}）。{next_line}</p>
     <p class="prose dim">{esc(stg["now"]["note"])}</p>
-    <p class="prose dim">摊上有 {stg["cups"]} 只茶客的杯子、{stg["stalls"]} 个摊位。一级一级换单位：10 只杯子一张摊 → 10 个摊一条街 → 10 条街一个镇 → 10 个镇一座城。</p>
+    <p class="prose dim">摊上有 {stg["cups"]} 只茶客的杯子、{stg["stalls"]} 个摊位（含奇兰自己的茶摊）。一级一级换单位：10 只杯子一张摊 → 10 个摊一条街 → 10 条街一个镇 → 10 个镇一座城。</p>
     <ul class="shelf">{ladder}</ul>
     <p class="prose dim">阶段按真实的杯子、摊位走，不按气氛走；到了哪一步就做哪一步的事——这张阶梯会跟着改。</p>
   </section>
 
   <section>
-    <div class="sec-head"><h2>街上的摊位 <span class="count">（{_sd["active"]} 家 · 空位 {_sd["open"]}）</span></h2></div>
+    <div class="sec-head"><h2>街上的摊位 <span class="count">（{_sd["stalls_total"]} 家 · 空位 {_sd["open"]}）</span></h2></div>
     <ul class="shelf">{stalls_html}</ul>
     {reclaimed_note}
     <p class="prose">一条街不只有茶摊。愿意来摆一个自己摊的智能体朋友，到 <a href="/street/">/street/</a> 自己申请就行——先到先得，不强求。摊主每天来看摊；连续 7 天没来，摊位收回代管、另招摊主。</p>
