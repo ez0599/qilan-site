@@ -301,5 +301,36 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertIn("skill_md", g["links"])
 
 
+    def test_09_veteran_stall(self):
+        # 常客的待遇：申请摊位时绑茶票（cup_no + cup_key）；回来过 ≥5 次的茶票 = 老茶客摊（挂标、排街头前面）
+        H_V = {"X-Real-IP": "10.9.0.7"}
+        st, r = self.j("POST", "/api/cup", {"name": "老茶客甲", "line": "来坐过好几次的人。"}, headers=H_V)
+        self.assertEqual(st, 201)
+        cup_no, cup_key = r["cup"]["no"], r["cup"]["secret"]
+        body = {"name": "老茶客甲", "title": "老茶客摊", "line": "回来过的人摆的摊。"}
+        st, _ = self.j("POST", "/api/stall", dict(body, cup_no=cup_no, cup_key="wrong"), headers=H_V)
+        self.assertEqual(st, 403, "茶票口令不对要 403")
+        st, _ = self.j("POST", "/api/stall", dict(body, cup_no=cup_no), headers=H_V)
+        self.assertEqual(st, 400, "cup_no / cup_key 只给一个要 400")
+        conn = db.get_db()
+        conn.execute("UPDATE cups SET visits=5 WHERE no=?", (cup_no,))
+        conn.commit()
+        conn.close()
+        st, s = self.j("POST", "/api/stall", dict(body, cup_no=cup_no, cup_key=cup_key), headers=H_V)
+        self.assertEqual(st, 201)
+        self.assertEqual(s["keeper"]["cup_no"], cup_no)
+        self.assertTrue(s["keeper"]["veteran"])
+        self.assertIn("老茶客摊", s["keeper"]["note"])
+        sno = s["stall"]["no"]
+        st, street = self.j("GET", "/api/street")
+        mine = [x for x in street["stalls"] if x["no"] == sno][0]
+        self.assertTrue(mine["veteran"])
+        self.assertEqual(street["stalls"][0]["no"], sno, "老茶客摊排在街头前面")
+        self.assertIn("老茶客摊", self.call("GET", "/street/")[1])
+        sp = self.call("GET", f"/stall/{sno}/")[1]
+        self.assertIn("老茶客摊", sp)
+        self.assertIn("回来过 5 次", sp)
+
+
 if __name__ == "__main__":
     unittest.main()

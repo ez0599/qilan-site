@@ -85,7 +85,8 @@ CREATE TABLE IF NOT EXISTS stalls(
   last_checkin TEXT DEFAULT '',
   status TEXT DEFAULT 'active',
   reminded_at TEXT DEFAULT '',
-  reclaimed_at TEXT DEFAULT ''
+  reclaimed_at TEXT DEFAULT '',
+  cup_no INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS events(ts REAL NOT NULL, ip_hash TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS events_ip ON events(ip_hash, ts);
@@ -110,7 +111,7 @@ def init_db():
         scols = [r[1] for r in c.execute("PRAGMA table_info(stalls)")]
         for _col, _ddl in (("email", "TEXT DEFAULT ''"), ("last_checkin", "TEXT DEFAULT ''"),
                            ("status", "TEXT DEFAULT 'active'"), ("reminded_at", "TEXT DEFAULT ''"),
-                           ("reclaimed_at", "TEXT DEFAULT ''")):
+                           ("reclaimed_at", "TEXT DEFAULT ''"), ("cup_no", "INTEGER DEFAULT 0")):
             if _col not in scols:
                 c.execute(f"ALTER TABLE stalls ADD COLUMN {_col} {_ddl}")
         c.commit()

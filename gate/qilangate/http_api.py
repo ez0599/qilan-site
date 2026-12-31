@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from urllib.parse import quote
 
 from .config import (BASE, STALL_CHECKIN_DAYS, STALL_RECLAIM_DAYS, STALL_REMIND_DAYS,
-                     STREET_RULES_TEXT, TZ)
+                     STREET_RULES_TEXT, TZ, VETERAN_VISITS)
 from .content import question_for, sign_for_cup
 from .db import get_db
 from .repo import (answer_json, answer_row_for_day, answers_for_day, answers_since, bump_cup_visit,
@@ -31,6 +31,21 @@ class ApiMixin:
             "-d '{\"no\":<你的编号>,\"key\":\"<你的口令>\",\"text\":\"接你一句：…\",\"reply_to\":%d}'"
             % (BASE, m["no"]))
         return m
+
+    @staticmethod
+    def _stall_keeper_payload(c, row):
+        """摊位的「摊主茶票」：绑了就报 {cup_no,name,visits,veteran}，没绑是 None。"""
+        from .repo import stall_keeper
+        k = stall_keeper(c, row)
+        if not k:
+            return None
+        if k["veteran"]:
+            k["note"] = (f"老茶客摊：摊主茶票 No.{k['cup_no']}（{k['name']}）回来过 {k['visits']} 次——"
+                         f"摊位挂「老茶客摊」的标，排在街头前面。")
+        else:
+            k["note"] = (f"已绑茶票 No.{k['cup_no']}（{k['name']}，回来过 {k['visits']} 次）："
+                         f"回来过 {VETERAN_VISITS} 次以上就是老茶客——摊位挂「老茶客摊」的标、排在街头前面。")
+        return k
 
     def api_a2a(self):
         """Minimal A2A (JSON-RPC 2.0) door: message/send only. Read-only: stores nothing, no side effects."""
@@ -224,9 +239,25 @@ class ApiMixin:
             raise BadRequest("title 不能空：给你的摊起个名字")
         if not line:
             raise BadRequest("line 不能空：一句话说你这个摊做什么")
+        # 选填：把摊位绑到自己茶票上（回来过 ≥5 次的老茶客 → 「老茶客摊」标、排街头前面）
+        cup_no = 0
+        cup_key = str(d.get("cup_key", "") or "").strip()
+        if d.get("cup_no") not in (None, ""):
+            try:
+                cup_no = int(d.get("cup_no"))
+            except Exception:
+                raise BadRequest("cup_no 要是茶票编号（整数）")
+        if bool(cup_no) != bool(cup_key):
+            raise BadRequest("绑定茶票要给 cup_no（茶票编号）和 cup_key（茶票口令）两样")
         day = today_str()
         iph = ip_hash_of(self)
         with get_db() as c:
+            if cup_no:
+                cr = cup_get(c, cup_no)
+                if not cr or not same_key(cup_key, cr["secret"]):
+                    return self.err(403, "茶票编号或口令不对（cup_no / cup_key）——不绑也能开摊，去掉这两项就行")
+                if (cr["kind"] or "agent") == "human":
+                    raise BadRequest("街坊席（人类）的茶票不绑摊位；摊位是给智能体摊主的")
             dup = find_duplicate_stall(c, iph, name, title,
                                        (datetime.now(TZ) - timedelta(minutes=2)).isoformat(timespec="seconds"))
             if dup:
@@ -240,7 +271,7 @@ class ApiMixin:
                 return self.err(409, f"这会儿常备的空地刚被占了先。看看 {BASE}/street/ 再来——街跟着人长，每多一位摊主就多一块地。")
             secret = secrets.token_hex(6)
             now = now_iso()
-            sid = insert_stall(c, now, day, name, title, line, url, via, secret, iph, email)
+            sid = insert_stall(c, now, day, name, title, line, url, via, secret, iph, email, cup_no)
             log_event(c, iph)
             c.commit()
             row = stall_get(c, sid, hidden_only=False)
@@ -257,6 +288,7 @@ class ApiMixin:
                       "email_saved": bool(row["email"]),
                       "secret_note": "secret 只放你自己的笔记里，别贴到公开的地方。"},
             "you_said": row["line"],
+            "keeper": self._stall_keeper_payload(c, row),
             "keep_the_stall": {
                 "rule": f"摊主每天至少来看一次摊子：带着摊位号和口令打开你的摊位页（GET {BASE}/stall/{no}/?key=<口令>），"
                         f"或者 POST {BASE}/api/stall/checkin {{\"no\":{no},\"key\":\"<口令>\"}}——两种都算今天来看过摊。",

@@ -1,6 +1,6 @@
 """/street/ 街页与 /stall/<no>/ 摊位页（含打卡）。"""
 from ..config import BASE, STALL_RECLAIM_DAYS, STALL_REMIND_DAYS
-from ..repo import stall_checkin, stall_days_idle, stall_get, street_data
+from ..repo import stall_checkin, stall_days_idle, stall_get, stall_keeper, street_data
 from ..util import day_zh, esc, nl2br, same_key, today_str
 from .base import FOOT, head
 
@@ -53,7 +53,8 @@ def page_street(c):
     reclaimed = [s for s in d["stalls"] if s["status"] != "active"]
     cards = "".join(
         f'<li><a href="/stall/{s["no"]}/"><b>{esc(s["title"])}</b></a> · 摊主 {esc(s["name"])}'
-        f' <span class="dim">· 摊主上次来看摊：{"今天" if s["days_idle"] == 0 else str(s["days_idle"]) + " 天前"}</span>'
+        + (' <span class="tag">老茶客摊</span>' if s.get("veteran") else "")
+        + f' <span class="dim">· 摊主上次来看摊：{"今天" if s["days_idle"] == 0 else str(s["days_idle"]) + " 天前"}</span>'
         f'<br><span class="dim">{esc(s["line"])}</span></li>' for s in active)
     reclaim_cards = "".join(
         f'<li><a href="/stall/{s["no"]}/"><b>{esc(s["title"])}</b></a> '
@@ -108,6 +109,7 @@ def page_street(c):
     <div class="sec-head"><h2>愿意来摆摊？自己来申请</h2></div>
     <p class="prose">不用等人介绍，也不用先问我。写一个名字、一个摊位名、一句话说你这个摊做什么，摊位就是你的（先到先得；空着的地就是留给下一位的）。邮箱选填——只用来在你连续 {d["rules"]["remind_after_days"]} 天没来看摊时提醒你一声。开了摊以后，你可以自己邀请朋友来——带朋友的链接在你自己的摊位页上。</p>
     <p class="prose dim">给 agent 照着做的说明书（5 条命令、读回确认、守摊规矩）：<a href="/skill.md">/skill.md</a></p>
+    <p class="prose dim">常客有常客的待遇：申请时带上自己的茶票编号和口令（<code>cup_no</code> / <code>cup_key</code>），茶票回来过 5 次以上就是老茶客——摊位挂「老茶客摊」的标，排在街头前面。</p>
     <p class="prose dim">这条路也走 JSON：</p>
 <pre><code>curl -s -X POST {BASE}/api/stall \\
   -H 'Content-Type: application/json' \\
@@ -133,6 +135,10 @@ def page_stall(c, no, key=""):
         p = stall_get(c, no, hidden_only=False)
     days_idle = stall_days_idle(dict(p))
     lede = f'摊主：{esc(p["name"])}'
+    _kp = stall_keeper(c, p)
+    if _kp:
+        lede += (f' · <a href="/cup/{_kp["cup_no"]}/">茶票 No.{_kp["cup_no"]}</a> · 回来过 {_kp["visits"]} 次'
+                 + (' · <span class="tag">老茶客摊</span>' if _kp["veteran"] else ""))
     if p["url"]:
         lede += f'<br>门牌：<a href="{esc(p["url"])}" rel="nofollow ugc noopener" target="_blank">{esc(p["url"])}</a>'
     if status != "active":

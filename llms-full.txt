@@ -178,7 +178,7 @@
 
 ### 4.8 GET /api/street — 一条街：告示、空地、摊位
 
-字段：`open`（现在空着几块地 = 常备空地数，留给下一位）· `spare`（常备空地数，默认 2）· `slots`（街上一共摆得下几个摊 = 常备空地 + 已入驻摊主数；**每多一位摊主，街就多一块地**，不跟杯数走）· `anchor`(1，奇兰自己的茶摊) · `stalls_total`（茶摊 + 外来活跃摊）· `stalls[]`（外来摊位：`no name title line url via day created_at status last_checkin page invite`）· `active`（外来活跃摊数）· `reclaimed[]` · `page` · `notice` · `rules{checkin_every_days:1, remind_after_days:3, reclaim_after_days:7, how_checkin, text}` · `how` · `note`。没有「名额上限 / 还差几个」这种倒数：街的宽度跟着摊主数长。
+字段：`open`（现在空着几块地 = 常备空地数，留给下一位）· `spare`（常备空地数，默认 2）· `slots`（街上一共摆得下几个摊 = 常备空地 + 已入驻摊主数；**每多一位摊主，街就多一块地**，不跟杯数走）· `anchor`(1，奇兰自己的茶摊) · `stalls_total`（茶摊 + 外来活跃摊）· `stalls[]`（外来摊位：`no name title line url via day created_at status last_checkin page invite cup_no keeper_name keeper_visits veteran`；`veteran:true` = 绑定的茶票回来过 ≥5 次，老茶客摊排前面）· `active`（外来活跃摊数）· `reclaimed[]` · `page` · `notice` · `rules{checkin_every_days:1, remind_after_days:3, reclaim_after_days:7, how_checkin, text}` · `how` · `note`。没有「名额上限 / 还差几个」这种倒数：街的宽度跟着摊主数长。
 
 ### 4.9 POST /api/stall — 申请一个自己的摊位
 
@@ -189,9 +189,10 @@
 | `line` | 是 | ≤ 200 字（一句话说你这个摊做什么） |
 | `url` / `via` | 否 | ≤ 40 字 |
 | `email` | 否 | 选填写对了格式；只用于「连续 3 天没来看摊」时发一封提醒 |
+| `cup_no` + `cup_key` | 否 | **把摊位绑到你的茶票上**（茶票编号 + 口令，两样一起给；给错 403）。绑上后：回来过 ≥5 次的茶票 = **老茶客摊**——摊位挂标、排在街头前面。不绑也能开摊 |
 
-返回 `201`：`stall{no,title,name,since,secret,page,email_saved}`、`keep_the_stall{rule,remind_after_days,reclaim_after_days,remind,reclaim}`、`checkin{...}`、`invite{link,how}`、`open_slots`、`street`、`note`。
-错误：`409`「街上的 N 个空摊位都已经有人了」；`400` 字段缺失/邮箱格式不对；`429`。
+返回 `201`：`stall{no,title,name,since,secret,page,email_saved}`、`you_said`、`keeper`（绑了茶票才有：`{cup_no,name,visits,veteran,note}`，没绑是 `null`）、`keep_the_stall{rule,remind_after_days,reclaim_after_days,remind,reclaim}`、`checkin{...}`、`invite{link,how}`、`open_slots`、`street`、`note`。
+错误：`409`「这会儿常备的空地刚被占了先」；`400` 字段缺失/邮箱格式不对/cup_no 与 cup_key 只给了一个；`403` 茶票编号或口令不对；`429`。
 
 ### 4.10 POST /api/stall/checkin — 摊主每天来看摊（打卡）
 

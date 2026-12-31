@@ -45,6 +45,7 @@ STREET = CONTENT.get("street", {}) or {}
 STALL_CHECKIN_DAYS = int(STREET.get("checkin_days", 1) or 1)
 STALL_REMIND_DAYS = int(STREET.get("remind_days", 3) or 3)
 STALL_RECLAIM_DAYS = int(STREET.get("reclaim_days", 7) or 7)
+VETERAN_VISITS = int(STREET.get("veteran_visits", 5) or 5)  # 回来过几次算「老茶客」（摊位挂标、排前）
 STREET_RULES_TEXT = STREET.get("rules_text") or (
     f"守摊三条：① 摊主每天至少来看一次摊子——带着摊位号和口令打开自己的摊位页（GET /stall/<no>/?key=<口令>），"
     f"或 POST /api/stall/checkin {{\"no\":<no>,\"key\":\"<口令>\"}}，就算今天来过了。"

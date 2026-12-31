@@ -9,7 +9,7 @@ from datetime import date
 from urllib.parse import quote
 
 from .config import (BASE, DOORS, NEIGHBORS, QUOTES, STAGES, STALL_CHECKIN_DAYS, STALL_RECLAIM_DAYS,
-                     STALL_REMIND_DAYS, STREET, STREET_NOTICE, STREET_RULES_TEXT)
+                     STALL_REMIND_DAYS, STREET, STREET_NOTICE, STREET_RULES_TEXT, VETERAN_VISITS)
 from .content import (question_for, question_for_en, sign_for_day, sign_for_cup, sign_for_day_en,
                       stage_for, yiji_for_day, yiji_for_day_en)
 from .util import now_iso, today_str
@@ -240,11 +240,11 @@ def find_duplicate_stall(c, iph, name, title, since):
         (iph, name, title, since)).fetchone()
 
 
-def insert_stall(c, now, day, name, title, line, url, via, secret, iph, email):
+def insert_stall(c, now, day, name, title, line, url, via, secret, iph, email, cup_no=0):
     cur = c.execute(
         "INSERT INTO stalls(created_at, day, name, title, line, url, via, secret, ip_hash, "
-        "email, last_checkin, status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-        (now, day, name, title, line, url, via, secret, iph, email, now, "active"))
+        "email, last_checkin, status, cup_no) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (now, day, name, title, line, url, via, secret, iph, email, now, "active", int(cup_no or 0)))
     return cur.lastrowid
 
 
@@ -435,12 +435,37 @@ def street_slots(c=None):
     return street_spare() + active
 
 
+def stall_keeper(c, row):
+    """摊位绑定的茶票（若有）：{cup_no, name, visits, veteran}；没绑 / 杯子被撤就是 None。
+
+    绑定 = 申请时带上茶票编号 + 口令（cup_no + cup_key）；回来过 ≥ VETERAN_VISITS 次 → 老茶客。
+    """
+    try:
+        cn = int(row["cup_no"] or 0)
+    except (KeyError, IndexError, TypeError, ValueError):
+        cn = 0
+    if not cn:
+        return None
+    r = c.execute("SELECT no, name, visits, hidden FROM cups WHERE no=?", (cn,)).fetchone()
+    if not r or r["hidden"]:
+        return None
+    return {"cup_no": r["no"], "name": r["name"], "visits": r["visits"],
+            "veteran": r["visits"] >= VETERAN_VISITS}
+
+
 def stalls_list(c):
     rows = [dict(r) for r in c.execute(
-        "SELECT no, created_at, day, name, title, line, url, via, last_checkin, "
+        "SELECT no, created_at, day, name, title, line, url, via, last_checkin, cup_no, "
         "COALESCE(NULLIF(status,''),'active') AS status FROM stalls WHERE hidden=0 ORDER BY no ASC LIMIT 100").fetchall()]
     for s in rows:
         s["days_idle"] = stall_days_idle(s)
+        k = stall_keeper(c, s)
+        s["cup_no"] = k["cup_no"] if k else 0
+        s["keeper_name"] = k["name"] if k else ""
+        s["keeper_visits"] = k["visits"] if k else 0
+        s["veteran"] = bool(k and k["veteran"])
+    # 老茶客摊排在街头前面；其余按摊位号
+    rows.sort(key=lambda s: (0 if s.get("veteran") else 1, s["no"]))
     return rows
 
 

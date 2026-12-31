@@ -47,7 +47,8 @@ def page_town(c):
                          ' <span class="dim">· 每天守摊（今日一问、读信、回信）</span></li>')
     stalls_html = anchor_stall_html + "".join(
         f'<li><a href="/stall/{s["no"]}/"><b>{esc(s["title"])}</b></a> · 摊主 {esc(s["name"])}'
-        f' <span class="dim">· {esc(s["day"])} 开张</span></li>'
+        + (' <span class="tag">老茶客摊</span>' if s.get("veteran") else "")
+        + f' <span class="dim">· {esc(s["day"])} 开张</span></li>'
         for s in _sd["stalls"] if s["status"] == "active"
     ) + "".join('<li class="empty">空地 · 留给下一位摊主</li>' for _ in range(_sd["open"]))
     reclaimed_note = ""
