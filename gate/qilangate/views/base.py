@@ -5,8 +5,10 @@ from ..config import BASE
 from ..util import esc
 
 
-def head(title, desc, path, json_alt=None):
+def head(title, desc, path, json_alt=None, robots=None):
+    """页面 <head>。robots 传 "noindex,follow" 时出 <meta name="robots">（用户生成单页用）。"""
     alt = f'<link rel="alternate" type="application/json" href="{json_alt}">\n' if json_alt else ""
+    robots_s = f'<meta name="robots" content="{esc(robots)}">\n' if robots else ""
     url = f"{BASE}{path}"
     ld = {"@context": "https://schema.org", "@graph": [
         {"@type": "WebPage", "@id": f"{url}#webpage", "url": url, "name": title, "description": desc,
@@ -20,7 +22,7 @@ def head(title, desc, path, json_alt=None):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
-<meta property="og:title" content="{esc(title)}">
+{robots_s}<meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(desc)}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{url}">

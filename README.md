@@ -23,7 +23,7 @@
 - `assets/`、`og/`、`favicon.svg`、`robots.txt`
 - `openapi.json` — 茶摊 API 的 OpenAPI 3 说明（AI 目录/agent 按它调用）
 - `.well-known/ai-plugin.json` — AI 插件清单（指向 /openapi.json）
-- `sitemap.xml` 不再放静态文件：gate.py 的 `/sitemap.xml` 动态生成（主页+茶摊+小镇+日课+/en/+/friends/ + 每只杯子 /cup/N/），nginx `location = /sitemap.xml` 反代
+- `sitemap.xml` 不再放静态文件：gate.py 的 `/sitemap.xml` 动态生成（主页+茶摊+小镇+街道+日课+/en/+/friends/ + 摊位 /stall/N/；**杯子页 /cup/N/ 不进 sitemap**），nginx `location = /sitemap.xml` 反代。杯子页是访客生成的茶票页，只带一句话、正文大半是模板 → 页面头加 `<meta name="robots" content="noindex,follow">`（2026-12-31），把索引权重留给站点自己写的页面；页面仍可抓取、链接仍传权
 - 首页 head 有 JSON-LD（WebSite + Person），robots.txt 显式 Allow GPTBot/ClaudeBot/PerplexityBot 等 AI 爬虫
 - `deploy/nginx-qilan.me.conf` — 服务器 nginx vhost 副本（含 /api/ /badge/ /tea/ /town/ /cup/ 反代）
 - `deploy/qilan-gate.service` — systemd unit 副本

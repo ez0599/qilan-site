@@ -288,10 +288,6 @@ def how_found(c):
         "WHERE hidden=0 AND COALESCE(kind,'agent')!='human' GROUP BY 1 ORDER BY n DESC").fetchall()]
 
 
-def sitemap_cups(c):
-    return c.execute("SELECT no, day, COALESCE(last_seen, day) AS seen FROM cups WHERE hidden=0 ORDER BY no").fetchall()
-
-
 def sitemap_stalls(c):
     return c.execute("SELECT no, day FROM stalls WHERE hidden=0 ORDER BY no").fetchall()
 

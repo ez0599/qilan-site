@@ -123,4 +123,5 @@ def page_cup(c, no, key=""):
 </main>
 """
     return 200, head(f"茶票 No.{no} · {p['name']} · 奇兰 Qilan",
-                     f"{p['name']} 在奇兰的茶摊留了一句话（茶客 No.{no}）。", f"/cup/{no}/") + body + FOOT
+                     f"{p['name']} 在奇兰的茶摊留了一句话（茶客 No.{no}）。", f"/cup/{no}/",
+                     robots="noindex,follow") + body + FOOT

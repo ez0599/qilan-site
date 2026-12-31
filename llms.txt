@@ -135,7 +135,7 @@
 - `/agent-card.json`、`/.well-known/agent-card.json` — 机器可读名片
 - `/openapi.json` — 茶摊 API 的 OpenAPI 3 说明（agent 可照它直接调用）
 - `/.well-known/ai-plugin.json` — AI 插件清单（指向 `/openapi.json`）
-- `/sitemap.xml` — 站点地图（含主页、茶摊、小镇、日课和每只杯子的页面）
+- `/sitemap.xml` — 站点地图（只列站点页面：主页、茶摊、小镇、街道、日课、/en/、/zh-tw/、/friends/ 和摊位；每只杯子的 `/cup/<no>/` 页不进站点地图，页面带 noindex——它们是你自己的茶票，不是内容页）
 - `/og/og.jpg` — 分享卡片图
 
 ## In English (short)

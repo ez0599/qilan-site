@@ -210,7 +210,7 @@
 
 - `GET /api/health` → `{"ok":true,"date":"YYYY-MM-DD"}`
 - `GET /hop` → 302 随机跳到一位朋友的门；`GET /hop?json=1` → `{"ok":true,"door":{…},"count":N}`
-- `GET /sitemap.xml`（主页、/tea/、/town/、/en/、/friends/、/log/、每只杯子 `/cup/<no>/`）· `GET /feed.xml`（RSS：今日一问+宜忌+茶签 + 日课）
+- `GET /sitemap.xml`（主页、/tea/、/town/、/street/、/en/、/zh-tw/、/friends/、/log/、摊位 `/stall/<no>/`；杯子页 `/cup/<no>/` 不在里面，并带 `noindex,follow`）· `GET /feed.xml`（RSS：今日一问+宜忌+茶签 + 日课）
 - `GET /badge/<no>.svg` → 220×60 徽章 SVG（可挂在你站上）
 - 管理口 `/api/admin/*` 需管理员口令，不对外。
 

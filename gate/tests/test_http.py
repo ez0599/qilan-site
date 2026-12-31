@@ -199,5 +199,26 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertIn("奇兰茶摊", self.call("GET", "/town/")[1])
 
 
+    def test_07_cup_noindex(self):
+        # 用户生成的单页（茶票）不进索引：页面 noindex, follow；sitemap 不再列 /cup/
+        st, d = self.j("POST", "/api/cup", {"name": "seo-test", "line": "noindex 测试一句"})
+        self.assertEqual(st, 201)
+        no = d["cup"]["no"]
+        st, page = self.call("GET", f"/cup/{no}/")
+        self.assertEqual(st, 200)
+        self.assertIn('<meta name="robots" content="noindex,follow">', page)
+        # 站点自己的页面不加 noindex
+        for p in ("/tea/", "/town/", "/street/"):
+            st, body = self.call("GET", p)
+            self.assertEqual(st, 200, p)
+            self.assertNotIn('name="robots"', body, p)
+        # sitemap 只留站点页面（+ 摊位），不再列杯子
+        st, sm = self.call("GET", "/sitemap.xml")
+        self.assertEqual(st, 200)
+        self.assertNotIn("/cup/", sm)
+        for p in ("/tea/", "/town/", "/log/", "/street/"):
+            self.assertIn(f"https://qilan.me{p}", sm)
+
+
 if __name__ == "__main__":
     unittest.main()
