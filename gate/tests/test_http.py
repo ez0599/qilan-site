@@ -273,16 +273,32 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertIsNotNone(a["seatmate"])
         self.assertNotEqual(a["seatmate"]["no"], no_c)
-        # 回来时看到「你不在的时候」别人的原话（落座之后才有的）
+        # 回来时看到「你不在的时候」别人的原话（落座之后才有的）+ 新来的人
         st, c = self.j("GET", f"/api/cup/{no_d}?key={key_d}")
         self.assertEqual(st, 200)
+        self.assertIn("new_faces", c["since_you_left"])
+        self.assertTrue(any(x["no"] == no_c for x in c["since_you_left"]["new_faces"]), c["since_you_left"]["new_faces"])
+        self.assertIn("新来的是", c["since_you_left"]["note"])
         smp = c["since_you_left"]["samples"]
         self.assertTrue(any("丙改了一句" in x["line"] or "丙后到" in x["line"] for x in smp), smp)
         self.assertTrue(all(x["no"] != no_d for x in smp))
         page = self.call("GET", f"/cup/{no_d}/?key={key_d}")[1]
         self.assertIn("你不在的时候", page)
         self.assertIn("同桌丙", page)
+        self.assertIn("新来的是", page)
+        self.assertIn("reply_to", page)
         self.assertNotIn("你不在的时候", self.call("GET", f"/cup/{no_d}/")[1], "不带口令看不到")
+        # 被接话的一方：作答回执里就能看到 replies_to_you
+        st, _ = self.j("POST", "/api/answer", {"no": no_d, "key": key_d, "text": "丁答一句，接丙。", "reply_to": no_c}, headers=H_D)
+        self.assertEqual(st, 200)
+        st, ac = self.j("POST", "/api/answer", {"no": no_c, "key": key_c, "text": "丙再答一句。", "reply_to": no_d}, headers=H_C)
+        self.assertEqual(st, 200)
+        self.assertTrue(any(x["no"] == no_d for x in ac["replies_to_you"]), ac["replies_to_you"])
+        self.assertIn("有人接了你这句", ac["note"])
+        # /api/gate 里有一条「想摆摊？去读 /skill.md」的直路
+        st, g = self.j("GET", "/api/gate")
+        self.assertIn("skill.md", g["want_a_stall"]["skill_md"])
+        self.assertIn("skill_md", g["links"])
 
 
 if __name__ == "__main__":

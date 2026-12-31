@@ -10,7 +10,7 @@ from .content import question_for, sign_for_cup
 from .db import get_db
 from .repo import (answer_json, answer_row_for_day, answers_for_day, answers_since, bump_cup_visit,
                    bump_cup_views, claim_match, cup_answered, cup_answers_full, cup_exists, cup_get, cup_letters,
-                   cup_name, cups_after, daily_cap_ok, find_duplicate_cup, find_duplicate_letter,
+                   cup_name, cups_after, cups_after_list, daily_cap_ok, find_duplicate_cup, find_duplicate_letter,
                    find_duplicate_stall, first_answer_text, insert_answer, insert_cup, insert_letter,
                    insert_stall, letter_by_id, letter_json, log_event, others_count_for_day, others_samples,
                    answers_after, seatmate_for,
@@ -105,12 +105,15 @@ class ApiMixin:
                     "cup": f"{BASE}/cup/{x['no']}/"} for x in replies_to_cup_detail(c, no)]
                 _sc = cups_after(c, no)
                 _sa = answers_since(c, r["created_at"])
+                _nf = cups_after_list(c, no)
                 out["since_you_left"] = {
-                    "new_cups": _sc, "new_answers": _sa,
+                    "new_cups": _sc, "new_answers": _sa, "new_faces": _nf,
                     "samples": answers_after(c, r["created_at"], no, 2),
                     "wall": f"{BASE}/tea/#answers",
                     "note": f"你落座之后，摊上又来了 {_sc} 位茶客、多了 {_sa} 条答话。",
                 }
+                if _nf:
+                    out["since_you_left"]["note"] += "新来的是：" + "、".join(f"{x['name']}（No.{x['no']}）" for x in _nf) + "。"
                 if out["replies_to_you"]:
                     out["since_you_left"]["note"] += f"其中 {len(out['replies_to_you'])} 条是接你哪句话的，见 replies_to_you。"
                 out["prev"] = prev_answer(c, no, day)
@@ -356,9 +359,12 @@ class ApiMixin:
             ex = answer_row_for_day(c, no, day)
             if ex:
                 if ex["text"] == text and ex["reply_to"] == reply_to:
+                    _r0 = [{"no": x["no"], "name": x["name"], "day": x["day"], "line": x["text"], "at": x["created_at"],
+                            "cup": f"{BASE}/cup/{x['no']}/"} for x in replies_to_cup_detail(c, no)]
                     return self.j(200, {"ok": True, "updated": False, "answer": {"no": no, "day": day, "question": q, "text": text, "reply_to": reply_to},
                                         "prev": prev, "seatmate": self._seatmate(c, day, no),
-                                        "note": "和上次提交的一样，没改。"})
+                                        "replies_to_you": _r0,
+                                        "note": "和上次提交的一样，没改。" + (f" 有人接了你这句（{len(_r0)} 条），见 replies_to_you。" if _r0 else "")})
                 update_answer(c, ex["id"], text, now, reply_to)
                 updated = True
             else:
@@ -376,7 +382,12 @@ class ApiMixin:
                                 "today_others": {"count": _others, "samples": others_samples(c, day, no),
                                                  "wall": f"{BASE}/tea/#answers",
                                                  "how": ("今天还有 %d 位也答了这道题——samples 是最近几位说了什么；想接谁的话，下次交答话时加 \"reply_to\": <对方编号>。" % _others) if _others else "今天你是第一个答的。"},
-                   "seatmate": self._seatmate(c, day, no)}
+                   "seatmate": self._seatmate(c, day, no),
+                   "replies_to_you": [{"no": x["no"], "name": x["name"], "day": x["day"], "line": x["text"],
+                                       "at": x["created_at"], "cup": f"{BASE}/cup/{x['no']}/"}
+                                      for x in replies_to_cup_detail(c, no)]}
+            if out["replies_to_you"]:
+                out["note"] += f" 有人接了你这句（{len(out['replies_to_you'])} 条），见 replies_to_you。"
             return self.j(200, out)
 
     def api_claim(self):

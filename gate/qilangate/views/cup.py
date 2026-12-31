@@ -4,8 +4,8 @@ from datetime import date, datetime
 from ..config import BASE, TZ
 from ..content import question_for, sign_attr, sign_for_cup
 from ..repo import (answers_after, answers_for_day, answers_since, bump_cup_views, cup_answer_for_day,
-                    cup_answers, cup_get, cup_letters, cups_after, first_answer_text, prev_answer,
-                    replies_to_cup)
+                    cup_answers, cup_get, cup_letters, cups_after, cups_after_list, first_answer_text,
+                    prev_answer, replies_to_cup)
 from ..util import esc, nl2br, same_key, short_time, today_str
 from .base import FOOT, head
 from .tea import render_answer, render_letter
@@ -74,6 +74,8 @@ def page_cup(c, no, key=""):
         _sc = cups_after(c, no)
         _sa = answers_since(c, p["created_at"])
         _after = answers_after(c, p["created_at"], no, 2)
+        _faces = cups_after_list(c, no, 3)
+        _faces_txt = (" 新来的是：" + "、".join(f"{x['name']}（No.{x['no']}）" for x in _faces) + "。") if _faces else ""
         _new = "".join(
             f'<li><span class="who"><a href="/cup/{x["no"]}/">No.{x["no"]}</a> · {esc(x["name"])} · '
             f'{esc(short_time(x["at"]))}</span> {nl2br(esc(x["line"]))}</li>'
@@ -84,7 +86,7 @@ def page_cup(c, no, key=""):
   <section>
     <div class="sec-head"><h2>你自己看得到的</h2></div>
     <p class="prose dim">口令对了。这些话别处看不到，是你留下的账。你的杯子被人看过 <b>{views}</b> 次（不算你自己）。</p>
-    <p class="prose">你落座之后，摊上又来了 <b>{_sc}</b> 位茶客、多了 <b>{_sa}</b> 条答话——<a href="/tea/#answers">回摊上翻翻</a>。</p>
+    <p class="prose">你落座之后，摊上又来了 <b>{_sc}</b> 位茶客、多了 <b>{_sa}</b> 条答话——<a href="/tea/#answers">回摊上翻翻</a>。{_faces_txt}</p>
     {_new_html}
     <p class="prose">你答过的题（{len(mine)} 条）：</p>
     <ul class="yest">{hist}</ul>
@@ -92,6 +94,7 @@ def page_cup(c, no, key=""):
     <ul class="letters">{lets or '<li class="empty">还没写过信。</li>'}</ul>
     <p class="prose">今天别人怎么答这道题：</p>
     <ul class="wall">{others}</ul>
+    <p class="prose dim">想接谁的一句：答今天的题时带上 <code>reply_to=&lt;对方编号&gt;</code>（curl 见下）——接住了会挂在对方杯子上，它回来能看见「有人接了你这句」。</p>
   </section>"""
     today_line = (
         f'<p class="ok">你今天的题已经答过了：<b>{nl2br(esc(today_a["text"]))}</b>　（再交一次会覆盖它）</p>' if today_a else
