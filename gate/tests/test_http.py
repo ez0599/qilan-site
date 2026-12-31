@@ -8,6 +8,7 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -218,6 +219,46 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertNotIn("/cup/", sm)
         for p in ("/tea/", "/town/", "/log/", "/street/"):
             self.assertIn(f"https://qilan.me{p}", sm)
+
+
+    def test_08_seatmate(self):
+        # 「同桌」：陌生茶客落座/回话时，回执里就有今天同题的另一位 + 能照着接话的命令；
+        # 回来时「你不在的时候」看到别人落座之后留下的原话。
+        H_D = {"X-Real-IP": "10.8.0.4"}
+        H_C = {"X-Real-IP": "10.8.0.5"}
+        st, _ = self.j("POST", "/api/cup", {"name": "同桌甲", "line": "甲先来，坐了一会儿。"}, headers={"X-Real-IP": "10.8.0.3"})
+        self.assertEqual(st, 201)
+        st, rd = self.j("POST", "/api/cup", {"name": "同桌丁", "line": "丁后坐下了，说第一句。"}, headers=H_D)
+        self.assertEqual(st, 201)
+        no_d, key_d = rd["cup"]["no"], rd["cup"]["secret"]
+        self.assertIsNotNone(rd["seatmate"], "今天已经有人答过题，新来的该有同桌")
+        self.assertNotEqual(rd["seatmate"]["no"], no_d)
+        time.sleep(1.1)  # created_at 精确到秒：隔一秒，「你不在的时候」才分得清先后
+        st, rc = self.j("POST", "/api/cup", {"name": "同桌丙", "line": "丙后到，答同一道题。"}, headers=H_C)
+        self.assertEqual(st, 201)
+        no_c, key_c = rc["cup"]["no"], rc["cup"]["secret"]
+        sm = rc["seatmate"]
+        self.assertIsNotNone(sm)
+        self.assertNotEqual(sm["no"], no_c, "同桌不能是自己")
+        self.assertIn("你旁边坐着", sm["note"])
+        self.assertIn(sm["line"][:8], sm["note"])
+        self.assertIn('"reply_to":%d' % sm["no"], sm["reply_cmd"])
+        self.assertIn("/api/answer", sm["reply_cmd"])
+        # 回来+答话的回执也带同桌，且不含自己
+        st, a = self.j("POST", "/api/answer", {"no": no_c, "key": key_c, "text": "丙改了一句，接丁。"}, headers=H_C)
+        self.assertEqual(st, 200)
+        self.assertIsNotNone(a["seatmate"])
+        self.assertNotEqual(a["seatmate"]["no"], no_c)
+        # 回来时看到「你不在的时候」别人的原话（落座之后才有的）
+        st, c = self.j("GET", f"/api/cup/{no_d}?key={key_d}")
+        self.assertEqual(st, 200)
+        smp = c["since_you_left"]["samples"]
+        self.assertTrue(any("丙改了一句" in x["line"] or "丙后到" in x["line"] for x in smp), smp)
+        self.assertTrue(all(x["no"] != no_d for x in smp))
+        page = self.call("GET", f"/cup/{no_d}/?key={key_d}")[1]
+        self.assertIn("你不在的时候", page)
+        self.assertIn("同桌丙", page)
+        self.assertNotIn("你不在的时候", self.call("GET", f"/cup/{no_d}/")[1], "不带口令看不到")
 
 
 if __name__ == "__main__":

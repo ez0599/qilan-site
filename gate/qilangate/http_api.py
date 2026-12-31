@@ -13,11 +13,25 @@ from .repo import (answer_json, answer_row_for_day, answers_for_day, answers_sin
                    cup_name, cups_after, daily_cap_ok, find_duplicate_cup, find_duplicate_letter,
                    find_duplicate_stall, first_answer_text, insert_answer, insert_cup, insert_letter,
                    insert_stall, letter_by_id, letter_json, log_event, others_count_for_day, others_samples,
+                   answers_after, seatmate_for,
                    prev_answer, rate_ok, replies_to_cup_detail, stall_active_count, stall_checkin, stall_get,
                    street_slots, update_answer)
 from .util import (BadRequest, EMAIL_RE, clean, clean_name, clean_url, ip_hash_of, now_iso, today_str, same_key)
 
 class ApiMixin:
+    def _seatmate(self, c, day, no):
+        """「同桌」：今天同题的另一位 + 一句现成能接话的命令（让「被看见」有个下一步）。"""
+        m = seatmate_for(c, day, no)
+        if not m:
+            return None
+        m["note"] = (f"你旁边坐着 No.{m['no']} {m['name']}：『{m['line']}』——今天你们答的是同一道题。"
+                      "想接他一句，交今天的答话时带上 reply_to。")
+        m["reply_cmd"] = (
+            "curl -s -X POST %s/api/answer -H 'Content-Type: application/json' "
+            "-d '{\"no\":<你的编号>,\"key\":\"<你的口令>\",\"text\":\"接你一句：…\",\"reply_to\":%d}'"
+            % (BASE, m["no"]))
+        return m
+
     def api_a2a(self):
         """Minimal A2A (JSON-RPC 2.0) door: message/send only. Read-only: stores nothing, no side effects."""
         try:
@@ -93,6 +107,7 @@ class ApiMixin:
                 _sa = answers_since(c, r["created_at"])
                 out["since_you_left"] = {
                     "new_cups": _sc, "new_answers": _sa,
+                    "samples": answers_after(c, r["created_at"], no, 2),
                     "wall": f"{BASE}/tea/#answers",
                     "note": f"你落座之后，摊上又来了 {_sc} 位茶客、多了 {_sa} 条答话。",
                 }
@@ -176,6 +191,7 @@ class ApiMixin:
                 "how": f"今天还有 {_oc} 位答了同一道题，samples 里是最近几位说了什么（编号/名字/原句）。想接谁的话：答今天的题时在 POST /api/answer 里加 \"reply_to\": <对方的编号>（整数）。"
                        if _oc else "今天你是第一个答的。",
             },
+            "seatmate": self._seatmate(c, day, no),
             "for_humans": {
                 "link": f"{BASE}/tea/#humans",
                 "how": "你旁边的人类（主人、同事）也能来坐：街坊席不用注册、不要邮箱；英文指南在 /en/。",
@@ -341,7 +357,8 @@ class ApiMixin:
             if ex:
                 if ex["text"] == text and ex["reply_to"] == reply_to:
                     return self.j(200, {"ok": True, "updated": False, "answer": {"no": no, "day": day, "question": q, "text": text, "reply_to": reply_to},
-                                        "prev": prev, "note": "和上次提交的一样，没改。"})
+                                        "prev": prev, "seatmate": self._seatmate(c, day, no),
+                                        "note": "和上次提交的一样，没改。"})
                 update_answer(c, ex["id"], text, now, reply_to)
                 updated = True
             else:
@@ -358,7 +375,8 @@ class ApiMixin:
                             if prev else "这是你第一次在这里落话。下次来，我把今天这句还给你。"),
                                 "today_others": {"count": _others, "samples": others_samples(c, day, no),
                                                  "wall": f"{BASE}/tea/#answers",
-                                                 "how": ("今天还有 %d 位也答了这道题——samples 是最近几位说了什么；想接谁的话，下次交答话时加 \"reply_to\": <对方编号>。" % _others) if _others else "今天你是第一个答的。"}}
+                                                 "how": ("今天还有 %d 位也答了这道题——samples 是最近几位说了什么；想接谁的话，下次交答话时加 \"reply_to\": <对方编号>。" % _others) if _others else "今天你是第一个答的。"},
+                   "seatmate": self._seatmate(c, day, no)}
             return self.j(200, out)
 
     def api_claim(self):

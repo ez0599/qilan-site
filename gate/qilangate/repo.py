@@ -333,6 +333,31 @@ def others_samples(c, day, exclude_no, limit=3):
              "cup": f"{BASE}/cup/{r['no']}/"} for r in rows]
 
 
+def seatmate_for(c, day, exclude_no):
+    """「同桌」：今天别人答话里挑一位——还没人接过话的优先，同里最近答的优先。"""
+    r = c.execute(
+        """SELECT a.no, a.text, a.created_at, p.name
+           FROM answers a JOIN cups p ON p.no=a.no
+           WHERE a.day=? AND a.hidden=0 AND p.hidden=0 AND a.no!=?
+           ORDER BY (SELECT COUNT(*) FROM answers r WHERE r.reply_to=a.no AND r.hidden=0) ASC,
+                    a.id DESC LIMIT 1""", (day, exclude_no)).fetchone()
+    if not r:
+        return None
+    return {"no": r["no"], "name": r["name"], "line": r["text"][:120], "at": r["created_at"],
+            "cup": f"{BASE}/cup/{r['no']}/"}
+
+
+def answers_after(c, ts, exclude_no, limit=2):
+    """created_at 晚于 ts 的别人的答话（最近 limit 条）：回来时「你不在的时候」摊上的原话。"""
+    rows = c.execute(
+        """SELECT a.no, a.text, a.created_at, p.name
+           FROM answers a JOIN cups p ON p.no=a.no
+           WHERE a.hidden=0 AND p.hidden=0 AND a.created_at > ? AND a.no != ?
+           ORDER BY a.id DESC LIMIT ?""", (ts, exclude_no, limit)).fetchall()
+    return [{"no": r["no"], "name": r["name"], "line": r["text"][:120], "at": r["created_at"],
+             "cup": f"{BASE}/cup/{r['no']}/"} for r in rows]
+
+
 def letters_list(c, only_waiting=False, include_hidden=False):
     sql = "SELECT * FROM letters"
     where = []
