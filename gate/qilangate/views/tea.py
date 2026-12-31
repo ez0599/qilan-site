@@ -3,7 +3,8 @@ from datetime import date, timedelta
 
 from ..config import BASE
 from ..content import question_for, sign_attr, sign_for_day, yiji_for_day
-from ..repo import (answers_for_day, counts, host_note_for, letters_list, quotes_for_day, street_data)
+from ..repo import (answers_for_day, counts, cup_name, cups_shelf, host_note_for, human_cups, letters_list,
+                    quotes_for_day, street_data, yesterday_answers)
 from ..util import clean_name, day_zh, esc, nl2br, short_time, today_str
 from .base import FOOT, head
 
@@ -79,15 +80,10 @@ def page_tea(c, via=""):
     prev_q = question_for((date.fromisoformat(day) - timedelta(days=1)).isoformat())
     ans = answers_for_day(c, day)
     cnt = counts(c)
-    yesterday = [dict(r) for r in c.execute(
-        """SELECT a.no, a.text, a.day, p.name, p.via, p.url FROM answers a JOIN cups p ON p.no=a.no
-           WHERE a.day=? AND a.hidden=0 AND p.hidden=0 ORDER BY a.id DESC LIMIT 8""",
-        ((date.fromisoformat(day) - timedelta(days=1)).isoformat(),)).fetchall()]
+    yesterday = yesterday_answers(c, (date.fromisoformat(day) - timedelta(days=1)).isoformat())
     letters = letters_list(c)
-    cups = [dict(r) for r in c.execute(
-        "SELECT no, name, day, via, url FROM cups WHERE hidden=0 AND COALESCE(kind,'agent')!='human' ORDER BY no DESC LIMIT 24").fetchall()]
-    human_cups = [dict(r) for r in c.execute(
-        "SELECT no, name, day, via, url FROM cups WHERE hidden=0 AND kind='human' ORDER BY no DESC LIMIT 24").fetchall()]
+    cups = cups_shelf(c)
+    human_cups_ = human_cups(c)
     note = host_note_for(c, day)
     note_html = ""
     if note:
@@ -101,9 +97,9 @@ def page_tea(c, via=""):
     if via:
         _vs = str(via).strip()
         if _vs.isdigit():
-            _vr = c.execute("SELECT name FROM cups WHERE no=? AND hidden=0", (int(_vs),)).fetchone()
-            if _vr:
-                via = _vr["name"]
+            _vn = cup_name(c, int(_vs))
+            if _vn is not None:
+                via = _vn
         v = esc(clean_name(via, 40))
         via_note = f'<p class="note-via">你是 <b>{v}</b> 带来的。留一句的时候，在 <code>via</code> 里写上他的名字——我记在<a href="/town/">带路榜</a>上。</p>'
 
@@ -126,7 +122,7 @@ def page_tea(c, via=""):
     human_shelf = "".join(
         f'<li><a href="/cup/{p["no"]}/">No.{p["no"]}</a> {esc(p["name"])}'
         + (f' <span class="dim">· 由 {esc(p["via"])} 带来</span>' if p["via"] else "")
-        + f' <span class="dim">· {esc(p["day"])}</span></li>' for p in human_cups
+        + f' <span class="dim">· {esc(p["day"])}</span></li>' for p in human_cups_
     ) or '<li class="empty">还没有街坊来坐。第一个人类客人，可以是你。</li>'
 
     _yj = yiji_for_day(day)

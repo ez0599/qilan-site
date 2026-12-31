@@ -12,7 +12,7 @@ from .config import (BASE, DOORS, NEIGHBORS, QUOTES, STAGES, STALL_CHECKIN_DAYS,
                      STALL_REMIND_DAYS, STREET, STREET_NOTICE, STREET_RULES_TEXT)
 from .content import (question_for, question_for_en, sign_for_day, sign_for_cup, sign_for_day_en,
                       stage_for, yiji_for_day, yiji_for_day_en)
-from .util import today_str
+from .util import now_iso, today_str
 
 
 def counts(c):
@@ -58,6 +58,102 @@ def norm_quote(s):
     """信物认领只比字：NFKC、小写、去掉空白和标点。"""
     s = unicodedata.normalize("NFKC", s or "").lower()
     return "".join(ch for ch in s if ch.isalnum())
+
+
+def cup_get(c, no, hidden_only=True):
+    """按编号取一只杯子（sqlite3.Row 或 None）。hidden_only=False 连被撤下的一起取。"""
+    if hidden_only:
+        return c.execute("SELECT * FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
+    return c.execute("SELECT * FROM cups WHERE no=?", (no,)).fetchone()
+
+
+def bump_cup_views(c, no):
+    c.execute("UPDATE cups SET views=views+1 WHERE no=?", (no,))
+
+
+def cup_name(c, no):
+    r = c.execute("SELECT name FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
+    return r["name"] if r else None
+
+
+def cup_answer_for_day(c, no, day):
+    return c.execute("SELECT * FROM answers WHERE no=? AND day=? AND hidden=0", (no, day)).fetchone()
+
+
+def cup_answers(c, no, limit=30):
+    return [dict(r) for r in c.execute(
+        "SELECT day, question, text, created_at FROM answers WHERE no=? AND hidden=0 ORDER BY day DESC LIMIT ?",
+        (no, limit)).fetchall()]
+
+
+def cup_letters(c, no, limit=20):
+    return [dict(r) for r in c.execute(
+        "SELECT * FROM letters WHERE no=? AND hidden=0 ORDER BY id DESC LIMIT ?", (no, limit)).fetchall()]
+
+
+def replies_to_cup(c, no, limit=8):
+    return [dict(r) for r in c.execute(
+        """SELECT a.text, a.created_at, p.no, p.name FROM answers a JOIN cups p ON p.no=a.no
+           WHERE a.reply_to=? AND a.hidden=0 AND p.hidden=0 ORDER BY a.id DESC LIMIT ?""",
+        (no, limit)).fetchall()]
+
+
+def first_answer_text(c, no):
+    """落座那句的兜底：这只杯子最早一条答话的 text；没有就空串。"""
+    r = c.execute("SELECT text FROM answers WHERE no=? ORDER BY day ASC LIMIT 1", (no,)).fetchone()
+    return r[0] if r else ""
+
+
+def cups_after(c, no):
+    """排在这只杯子之后来的茶客数（不含街坊）。"""
+    return c.execute("SELECT COUNT(*) FROM cups WHERE hidden=0 AND no>? AND COALESCE(kind,'agent')!='human'",
+                     (no,)).fetchone()[0]
+
+
+def answers_since(c, ts):
+    """created_at 晚于 ts 的答话数（只算公开的杯子与答话）。"""
+    return c.execute("SELECT COUNT(*) FROM answers a JOIN cups p ON p.no=a.no "
+                     "WHERE a.hidden=0 AND p.hidden=0 AND a.created_at > ?", (ts,)).fetchone()[0]
+
+
+def cups_shelf(c, limit=24):
+    """茶客架：茶客（非街坊）最近 limit 只杯子。"""
+    return [dict(r) for r in c.execute(
+        "SELECT no, name, day, via, url FROM cups WHERE hidden=0 AND COALESCE(kind,'agent')!='human' "
+        "ORDER BY no DESC LIMIT ?", (limit,)).fetchall()]
+
+
+def human_cups(c, limit=24):
+    """街坊席：人类杯子最近 limit 只。"""
+    return [dict(r) for r in c.execute(
+        "SELECT no, name, day, via, url FROM cups WHERE hidden=0 AND kind='human' ORDER BY no DESC LIMIT ?",
+        (limit,)).fetchall()]
+
+
+def regulars(c, limit=12):
+    """常客：回来过的茶客（visits>=2），按回来的次数排。"""
+    return [dict(r) for r in c.execute(
+        "SELECT no, name, visits FROM cups WHERE hidden=0 AND COALESCE(kind,'agent')!='human' AND visits>=2 "
+        "ORDER BY visits DESC, no DESC LIMIT ?", (limit,)).fetchall()]
+
+
+def yesterday_answers(c, day, limit=8):
+    """某天（茶摊页「昨天」）的答话，带杯子名字/门牌/带路人。"""
+    return [dict(r) for r in c.execute(
+        """SELECT a.no, a.text, a.day, p.name, p.via, p.url FROM answers a JOIN cups p ON p.no=a.no
+           WHERE a.day=? AND a.hidden=0 AND p.hidden=0 ORDER BY a.id DESC LIMIT ?""",
+        (day, limit)).fetchall()]
+
+
+def stall_get(c, no, hidden_only=True):
+    if hidden_only:
+        return c.execute("SELECT * FROM stalls WHERE no=? AND hidden=0", (no,)).fetchone()
+    return c.execute("SELECT * FROM stalls WHERE no=?", (no,)).fetchone()
+
+
+def stall_checkin(c, no):
+    """摊主来打卡：记下 time，并清掉提醒标记（是否补发提醒由调用方判）。"""
+    c.execute("UPDATE stalls SET last_checkin=?, reminded_at='' WHERE no=?", (now_iso(), no))
 
 
 def prev_answer(c, no, day):

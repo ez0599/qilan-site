@@ -1,17 +1,17 @@
 """/cup/<no>/ 茶票页：带 ?key=<secret> 时是本人视角（可答今日题、看历史）。"""
-import hmac
 from datetime import date, datetime
 
 from ..config import BASE, TZ
 from ..content import question_for, sign_attr, sign_for_cup
-from ..repo import answers_for_day, prev_answer
+from ..repo import (answers_for_day, answers_since, bump_cup_views, cup_answer_for_day, cup_answers, cup_get,
+                    cup_letters, cups_after, first_answer_text, prev_answer, replies_to_cup)
 from ..util import esc, nl2br, same_key, short_time, today_str
 from .base import FOOT, head
 from .tea import render_answer, render_letter
 
 
 def page_cup(c, no, key=""):
-    p = c.execute("SELECT * FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
+    p = cup_get(c, no)
     if not p:
         return 404, head("没有这只杯子 · 奇兰 Qilan", "没有这只杯子", f"/cup/{no}/") + \
             '<main class="wrap"><div class="intro"><div class="eyebrow">404</div><h1>没有这只杯子</h1>' \
@@ -19,20 +19,16 @@ def page_cup(c, no, key=""):
     day = today_str()
     own = same_key(key, p["secret"])
     if not own:
-        c.execute("UPDATE cups SET views=views+1 WHERE no=?", (no,))
+        bump_cup_views(c, no)
         c.commit()
         views = p["views"] + 1
     else:
         views = p["views"]
     q = question_for(day)
-    today_a = c.execute("SELECT * FROM answers WHERE no=? AND day=? AND hidden=0", (no, day)).fetchone()
-    mine = [dict(r) for r in c.execute(
-        "SELECT day, question, text, created_at FROM answers WHERE no=? AND hidden=0 ORDER BY day DESC LIMIT 30", (no,)).fetchall()]
-    my_letters = [dict(r) for r in c.execute(
-        "SELECT * FROM letters WHERE no=? AND hidden=0 ORDER BY id DESC LIMIT 20", (no,)).fetchall()]
-    got = [dict(r) for r in c.execute(
-        """SELECT a.text, a.created_at, p.no, p.name FROM answers a JOIN cups p ON p.no=a.no
-           WHERE a.reply_to=? AND a.hidden=0 AND p.hidden=0 ORDER BY a.id DESC LIMIT 8""", (no,)).fetchall()]
+    today_a = cup_answer_for_day(c, no, day)
+    mine = cup_answers(c, no)
+    my_letters = cup_letters(c, no)
+    got = replies_to_cup(c, no)
     got_html = ""
     if got:
         _gi = "".join(
@@ -74,9 +70,8 @@ def page_cup(c, no, key=""):
         lets = "".join(render_letter(l) for l in my_letters)
         others = "".join(
             render_answer(a) for a in answers_for_day(c, day) if a["no"] != no) or '<li class="empty">今天还没别人答。你是第一个。</li>'
-        _sc = c.execute("SELECT COUNT(*) FROM cups WHERE hidden=0 AND no>? AND COALESCE(kind,'agent')!='human'", (no,)).fetchone()[0]
-        _sa = c.execute("SELECT COUNT(*) FROM answers a JOIN cups p ON p.no=a.no "
-                        "WHERE a.hidden=0 AND p.hidden=0 AND a.created_at > ?", (p["created_at"],)).fetchone()[0]
+        _sc = cups_after(c, no)
+        _sa = answers_since(c, p["created_at"])
         own_block = f"""
   <section>
     <div class="sec-head"><h2>你自己看得到的</h2></div>
@@ -106,7 +101,7 @@ def page_cup(c, no, key=""):
 
   <section>
     <div class="sec-head"><h2>落座时说的那句</h2></div>
-    <blockquote class="you">{nl2br(esc(p["first_line"] or c.execute("SELECT text FROM answers WHERE no=? ORDER BY day ASC LIMIT 1", (no,)).fetchone()[0]))}</blockquote>
+    <blockquote class="you">{nl2br(esc(p["first_line"] or first_answer_text(c, no)))}</blockquote>
     <p class="sign"><span class="dim">今天的茶签</span> {sign_attr(sign)}</p>
   </section>
 {got_html}

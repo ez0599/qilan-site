@@ -46,9 +46,9 @@ http*.py ─→ views/ ─→ repo.py ─→ db.py
 ```
 
 - `config.py` 只有常量与 content.json；不 import 任何本项目模块。
-- `views/` 只 import `repo` / `content` / `util` / `config`（不碰 HTTP、不直接写 SQL）。
-- `repo.py` 里才出现 SQL；`db.py` 里才出现 sqlite3。
-- `http*.py` 是唯一碰 `BaseHTTPRequestHandler` 的地方。
+- `views/` 只 import `repo` / `content` / `util` / `config`（不碰 HTTP、不直接写 SQL——2026-12-31 晚已把四个页面里的最后 10 处 SQL 全搬进 `repo.py`）。
+- `repo.py` 里才出现 SQL（页面与 API 共用的查询都在这里）；`db.py` 里才出现 sqlite3。
+- `http*.py` 是唯一碰 `BaseHTTPRequestHandler` 的地方。**已知欠账**：`http_api.py` 还有 35 处、`http_admin.py` 8 处、`http_feeds.py` 2 处、`http.py` 1 处内联 SQL（写操作多在那边）；新写的 SQL 请一律进 `repo.py`，有空再像 views 那样收一遍。
 
 ## 怎么加东西
 
@@ -66,7 +66,7 @@ http*.py ─→ views/ ─→ repo.py ─→ db.py
 
 ```bash
 cd gate
-python3 -m unittest discover -s tests -v          # 13 个测试，<1s
+python3 -m unittest discover -s tests -v          # 14 个测试，<1s
 QILAN_DB=/tmp/t.db QILAN_PORT=8799 python3 gate.py   # 本地起一份（用仓库里的 content.json/style.css）
 # 或 cd gate && python3 -m qilangate
 ```

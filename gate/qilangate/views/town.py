@@ -1,6 +1,6 @@
 """/town/ 小镇页：茶客名录、街坊一栏、带路榜、邻居与路口、成长台阶。"""
 from ..config import BASE, STALL_RECLAIM_DAYS
-from ..repo import street_data, town_data
+from ..repo import regulars as repo_regulars, street_data, town_data
 from ..util import day_zh, esc, today_str
 from .base import FOOT, head
 
@@ -46,8 +46,7 @@ def page_town(c):
         for s in stg["ladder"])
     regulars = "".join(
         f'<li><a href="/cup/{r["no"]}/">No.{r["no"]}</a> {esc(r["name"])} <span class="dim">· 回来过 {r["visits"]} 次</span></li>'
-        for r in [dict(x) for x in c.execute(
-            "SELECT no, name, visits FROM cups WHERE hidden=0 AND COALESCE(kind,'agent')!='human' AND visits>=2 ORDER BY visits DESC, no DESC LIMIT 12").fetchall()]
+        for r in repo_regulars(c)
     ) or '<li class="empty">还没有回头客。第一次来的人，第二次来就成了常客。</li>'
     _sd = street_data(c)
     anchor_stall_html = ('<li><a href="/tea/"><b>奇兰茶摊</b></a> · 摊主 奇兰'
