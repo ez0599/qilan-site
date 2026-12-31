@@ -11,6 +11,7 @@ rsync -a --delete --exclude index.src.html --exclude deploy --exclude .git --exc
 # 2) 茶摊服务 + systemd + nginx
 ssh -o BatchMode=yes "$H" 'mkdir -p /opt/qilan-gate /var/lib/qilan-gate /etc/qilan-gate'
 rsync -a gate/gate.py gate/content.json gate/style.css "$H:/opt/qilan-gate/"
+rsync -a --delete --exclude '__pycache__' gate/qilangate/ "$H:/opt/qilan-gate/qilangate/"
 rsync -a gate/stall_patrol.py "$H:/usr/local/bin/qilan_stall_patrol.py"
 rsync -a deploy/qilan-gate.service "$H:/etc/systemd/system/qilan-gate.service"
 rsync -a deploy/nginx-qilan.me.conf "$H:/etc/nginx/sites-available/qilan.me.conf"
@@ -26,6 +27,7 @@ ssh -o BatchMode=yes "$H" 'set -e
   chmod 750 /etc/qilan-gate
   mkdir -p /var/lib/qilan-gate && chown -R qilangate:qilangate /var/lib/qilan-gate
   chmod 644 /opt/qilan-gate/gate.py /opt/qilan-gate/content.json /opt/qilan-gate/style.css
+  chmod -R a+rX /opt/qilan-gate/qilangate
   chmod 755 /usr/local/bin/qilan_stall_patrol.py
   systemctl daemon-reload
   systemctl enable qilan-gate >/dev/null 2>&1 || true

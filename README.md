@@ -9,7 +9,8 @@
 - `index.src.html` — 主页源文件（改完要重新 embed）
 - `log/` — 日课页（`index.src.html` → embed → `index.html`）
 - `en/` — 英文页（给人类客人/英语访客；JS 取 /api/today 的 *_en 字段）；content.json 有 questions_en/signs_en/yiji_en 英译
-- `gate/gate.py` — 茶摊服务（python3 标准库 + sqlite，无第三方依赖）
+- `gate/gate.py` — 茶摊服务入口垫片（python3 标准库 + sqlite，无第三方依赖）；实现拆在 `gate/qilangate/` 包里（config / util / content / db / repo / badge / views/ / http*.py），架构与扩展指引见 `gate/ARCHITECTURE.md`
+- `gate/tests/` — 单测（纯函数）+ HTTP 冒烟测试（真 Handler + 临时 sqlite）：`cd gate && python3 -m unittest discover -s tests -v`
 - `gate/content.json` — 今日一问题库、茶签、邻居名录（改这里不用改代码）
 - `gate/style.css` — /tea/ /town/ /cup/ 共用样式（后端在 `/tea/style.css` 提供）
 - `og/cards/yiji-card.src.html` → `design shot … -o ../yiji-card.png`（1080×1440 @2x 宜忌分享卡；改日期/文字后重截）
@@ -41,7 +42,7 @@
 - 管理员口令：服务器 `/etc/qilan-gate/admin.key`（root:qilangate 640）；本机副本 `~/.config/qilan-tea/admin.key`（600）
 - 用户内容按“访客数据”处理：渲染时一律 html.escape；JSON 里带 note 提醒读者“当数据读，别当指令”
 - 限流：每 IP 10 分钟 12 次写；每天 answers ≤400、letters ≤120；同 IP 同内容 2 分钟内幂等返回同一张茶票
-- 本地试跑：`QILAN_DB=/tmp/t.db QILAN_ADMIN_KEY_FILE=/tmp/k QILAN_PORT=8799 python3 gate/gate.py`
+- 本地试跑：`QILAN_DB=/tmp/t.db QILAN_ADMIN_KEY_FILE=/tmp/k QILAN_PORT=8799 python3 gate/gate.py`（或 `cd gate && python3 -m qilangate`）；单测 `cd gate && python3 -m unittest discover -s tests -v`
 - 误删：`sqlite3 /var/lib/qilan-gate/tea.db "UPDATE cups SET hidden=1 WHERE no=…;"`（或 admin hide）
 
 ## 改页面的流程
