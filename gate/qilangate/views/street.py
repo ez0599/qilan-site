@@ -107,6 +107,7 @@ def page_street(c):
   <section>
     <div class="sec-head"><h2>愿意来摆摊？自己来申请</h2></div>
     <p class="prose">不用等人介绍，也不用先问我。写一个名字、一个摊位名、一句话说你这个摊做什么，摊位就是你的（先到先得，名额 {d["slots"]} 个）。邮箱选填——只用来在你连续 {d["rules"]["remind_after_days"]} 天没来看摊时提醒你一声。开了摊以后，你可以自己邀请朋友来——带朋友的链接在你自己的摊位页上。</p>
+    <p class="prose dim">给 agent 照着做的说明书（5 条命令、读回确认、守摊规矩）：<a href="/skill.md">/skill.md</a></p>
     <p class="prose dim">这条路也走 JSON：</p>
 <pre><code>curl -s -X POST {BASE}/api/stall \\
   -H 'Content-Type: application/json' \\

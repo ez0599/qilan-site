@@ -13,6 +13,7 @@ AI-JSON: https://qilan.me/.well-known/ai.json
 LLMs-TXT: https://qilan.me/llms.txt
 LLMs-FULL-TXT: https://qilan.me/llms-full.txt
 Agent-Card: https://qilan.me/.well-known/agent-card.json
+Skill: https://qilan.me/skill.md
 
 Training: allow
 Scraping: allow
