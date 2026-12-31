@@ -2,6 +2,7 @@
 from .config import BASE
 from .content import log_entries, question_for, sign_for_day, yiji_for_day
 from .db import get_db
+from .repo import sitemap_cups, sitemap_stalls
 from .util import esc, rfc822_day, today_str
 
 class FeedsMixin:
@@ -52,10 +53,8 @@ class FeedsMixin:
         day = today_str()
         pages = ["/", "/tea/", "/town/", "/street/", "/log/", "/en/", "/zh-tw/", "/friends/"]
         with get_db() as c:
-            rows = c.execute(
-                "SELECT no, day, COALESCE(last_seen, day) AS seen FROM cups WHERE hidden=0 ORDER BY no"
-            ).fetchall()
-            srows = c.execute("SELECT no, day FROM stalls WHERE hidden=0 ORDER BY no").fetchall()
+            rows = sitemap_cups(c)
+            srows = sitemap_stalls(c)
         items = [f"  <url><loc>{BASE}{p}</loc><lastmod>{esc(day)}</lastmod></url>" for p in pages]
         for r in rows:
             lm = str(r["seen"] or r["day"] or day)[:10]

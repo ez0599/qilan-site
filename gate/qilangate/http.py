@@ -20,8 +20,8 @@ from .db import get_db
 from .http_admin import AdminMixin
 from .http_api import ApiMixin
 from .http_feeds import FeedsMixin
-from .repo import (answer_json, answers_for_day, gate_json, host_note_for, letter_json, letters_list,
-                   street_data, town_data)
+from .repo import (answer_json, answers_for_day, cup_for_badge, gate_json, host_note_for, letter_json,
+                   letters_list, street_data, town_data)
 from .util import BadRequest, clean_name, today_str, same_key
 from .views import page_cup, page_stall, page_street, page_tea, page_town
 
@@ -171,7 +171,7 @@ class Handler(ApiMixin, AdminMixin, FeedsMixin, BaseHTTPRequestHandler):
             m = re.fullmatch(r"/badge/(\d+)(?:\.svg)?", p)
             if m:
                 with get_db() as c:
-                    row = c.execute("SELECT no, name, COALESCE(kind,'agent') AS kind FROM cups WHERE no=? AND hidden=0", (int(m.group(1)),)).fetchone()
+                    row = cup_for_badge(c, int(m.group(1)))
                 if not row:
                     return self.err(404, "没有这只杯子")
                 return self._send(200, badge_svg(row["no"], row["name"], row["kind"]), "image/svg+xml; charset=utf-8",

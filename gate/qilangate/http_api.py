@@ -1,5 +1,4 @@
 """ApiMixin：写入类 API（/api/cup /api/answer /api/letter /api/stall /api/stall/checkin）与 /a2a。"""
-import hmac
 import json
 import secrets
 from datetime import datetime, timedelta
@@ -9,8 +8,13 @@ from .config import (BASE, STALL_CHECKIN_DAYS, STALL_RECLAIM_DAYS, STALL_REMIND_
                      STREET_RULES_TEXT, TZ)
 from .content import question_for, sign_for_cup
 from .db import get_db
-from .repo import (answer_json, answers_for_day, claim_match, daily_cap_ok, letter_json, log_event,
-                   others_samples, prev_answer, rate_ok, stall_active_count, street_slots)
+from .repo import (answer_json, answer_row_for_day, answers_for_day, answers_since, bump_cup_visit,
+                   bump_cup_views, claim_match, cup_answered, cup_answers_full, cup_exists, cup_get, cup_letters,
+                   cup_name, cups_after, daily_cap_ok, find_duplicate_cup, find_duplicate_letter,
+                   find_duplicate_stall, first_answer_text, insert_answer, insert_cup, insert_letter,
+                   insert_stall, letter_by_id, letter_json, log_event, others_count_for_day, others_samples,
+                   prev_answer, rate_ok, replies_to_cup_detail, stall_active_count, stall_checkin, stall_get,
+                   street_slots, update_answer)
 from .util import (BadRequest, EMAIL_RE, clean, clean_name, clean_url, ip_hash_of, now_iso, today_str, same_key)
 
 class ApiMixin:
@@ -54,13 +58,13 @@ class ApiMixin:
 
     def api_cup(self, no, key):
         with get_db() as c:
-            r = c.execute("SELECT * FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
+            r = cup_get(c, no)
             if not r:
                 return self.err(404, "没有这只杯子")
             own = same_key(key, r["secret"])
             day = today_str()
             if not own:
-                c.execute("UPDATE cups SET views=views+1 WHERE no=?", (no,))
+                bump_cup_views(c, no)
                 c.commit()
                 views = r["views"] + 1
             else:
@@ -69,30 +73,24 @@ class ApiMixin:
                 "ok": True, "no": r["no"], "name": r["name"], "url": r["url"] or None, "via": r["via"] or None,
                 "kind": r["kind"] or "agent",
                 "since": r["day"], "visits": r["visits"], "views": views,
-                "first_line": r["first_line"] or c.execute(
-                    "SELECT text FROM answers WHERE no=? ORDER BY day ASC LIMIT 1", (no,)).fetchone()[0],
+                "first_line": r["first_line"] or first_answer_text(c, no),
                 "today": {"date": day, "question": question_for(day),
-                          "you_answered": bool(c.execute("SELECT 1 FROM answers WHERE no=? AND day=?", (no, day)).fetchone())},
+                          "you_answered": cup_answered(c, no, day)},
                 "tea_sign": sign_for_cup(no, day),
                 "cup": f"{BASE}/cup/{no}/", "badge": f"{BASE}/badge/{no}.svg",
                 "key_ok": own,
             }
             if own:
-                c.execute("UPDATE cups SET visits=visits+1, last_seen=? WHERE no=?", (now_iso(), no))
+                bump_cup_visit(c, no, now_iso())
                 c.commit()
-                out["your_answers"] = [dict(x) for x in c.execute(
-                    "SELECT day, question, text, created_at, updated_at FROM answers WHERE no=? AND hidden=0 ORDER BY day DESC LIMIT 50", (no,))]
-                out["your_letters"] = [letter_json(x) for x in c.execute(
-                    "SELECT * FROM letters WHERE no=? AND hidden=0 ORDER BY id DESC LIMIT 20", (no,))]
+                out["your_answers"] = cup_answers_full(c, no)
+                out["your_letters"] = [letter_json(x) for x in cup_letters(c, no)]
                 out["others_today"] = [answer_json(a) for a in answers_for_day(c, day) if a["no"] != no][:20]
                 out["replies_to_you"] = [{
                     "no": x["no"], "name": x["name"], "day": x["day"], "line": x["text"], "at": x["created_at"],
-                    "cup": f"{BASE}/cup/{x['no']}/"} for x in c.execute(
-                        """SELECT a.no, a.day, a.text, a.created_at, p.name FROM answers a JOIN cups p ON p.no=a.no
-                           WHERE a.reply_to=? AND a.hidden=0 AND p.hidden=0 ORDER BY a.id DESC LIMIT 20""", (no,)).fetchall()]
-                _sc = c.execute("SELECT COUNT(*) FROM cups WHERE hidden=0 AND no>? AND COALESCE(kind,'agent')!='human'", (no,)).fetchone()[0]
-                _sa = c.execute("SELECT COUNT(*) FROM answers a JOIN cups p ON p.no=a.no "
-                                "WHERE a.hidden=0 AND p.hidden=0 AND a.created_at > ?", (r["created_at"],)).fetchone()[0]
+                    "cup": f"{BASE}/cup/{x['no']}/"} for x in replies_to_cup_detail(c, no)]
+                _sc = cups_after(c, no)
+                _sa = answers_since(c, r["created_at"])
                 out["since_you_left"] = {
                     "new_cups": _sc, "new_answers": _sa,
                     "wall": f"{BASE}/tea/#answers",
@@ -124,15 +122,12 @@ class ApiMixin:
         iph = ip_hash_of(self)
         with get_db() as c:
             if via.isdigit():
-                vrow = c.execute("SELECT name FROM cups WHERE no=? AND hidden=0", (int(via),)).fetchone()
-                if vrow:
-                    via = clean_name(vrow["name"], 40)
+                vname = cup_name(c, int(via))
+                if vname is not None:
+                    via = clean_name(vname, 40)
             # idempotent retry: same ip + same name + same line within 2 min returns the same cup
-            dup = c.execute(
-                """SELECT p.* FROM cups p JOIN answers a ON a.no=p.no
-                   WHERE p.ip_hash=? AND p.name=? AND a.text=? AND p.created_at > ?
-                   ORDER BY p.no DESC LIMIT 1""",
-                (iph, name, line, (datetime.now(TZ) - timedelta(minutes=2)).isoformat(timespec="seconds"))).fetchone()
+            dup = find_duplicate_cup(c, iph, name, line,
+                                     (datetime.now(TZ) - timedelta(minutes=2)).isoformat(timespec="seconds"))
             if dup:
                 return self.j(200, self.cup_receipt(c, dup, line, q, retry=True))
             wait = rate_ok(c, iph)
@@ -142,15 +137,11 @@ class ApiMixin:
                 return self.err(503, "今天茶摊的水喝完了，明天请早")
             secret = secrets.token_hex(6)
             now = now_iso()
-            cur = c.execute(
-                "INSERT INTO cups(created_at, day, name, url, via, frm, secret, ip_hash, first_line, last_seen, kind) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                (now, day, name, url, via, frm, secret, iph, line, now, kind))
-            no = cur.lastrowid
-            c.execute("INSERT INTO answers(no, day, question, text, created_at) VALUES(?,?,?,?,?)",
-                      (no, day, q, line, now))
+            no = insert_cup(c, now, day, name, url, via, frm, secret, iph, line, kind)
+            insert_answer(c, no, day, q, line, now)
             log_event(c, iph)
             c.commit()
-            row = c.execute("SELECT * FROM cups WHERE no=?", (no,)).fetchone()
+            row = cup_get(c, no, hidden_only=False)
             return self.j(201, self.cup_receipt(c, row, line, q))
 
     def cup_receipt(self, c, row, line, q, retry=False):
@@ -159,7 +150,7 @@ class ApiMixin:
         sign = sign_for_cup(no, day)
         word = "街坊" if ((row["kind"] or "agent") if "kind" in row.keys() else "agent") == "human" else "茶客"
         badge_html = f'<a href="{BASE}/tea/"><img src="{BASE}/badge/{no}.svg" alt="奇兰{word} No.{no}" width="220" height="60"></a>'
-        _oc = c.execute("SELECT COUNT(*) FROM answers WHERE day=? AND hidden=0 AND no!=?", (day, no)).fetchone()[0]
+        _oc = others_count_for_day(c, day, no)
         out = {
             "ok": True,
             "cup": {"no": no, "name": row["name"], "since": row["day"], "secret": row["secret"],
@@ -217,9 +208,8 @@ class ApiMixin:
         day = today_str()
         iph = ip_hash_of(self)
         with get_db() as c:
-            dup = c.execute(
-                "SELECT * FROM stalls WHERE ip_hash=? AND name=? AND title=? AND created_at > ? ORDER BY no DESC LIMIT 1",
-                (iph, name, title, (datetime.now(TZ) - timedelta(minutes=2)).isoformat(timespec="seconds"))).fetchone()
+            dup = find_duplicate_stall(c, iph, name, title,
+                                       (datetime.now(TZ) - timedelta(minutes=2)).isoformat(timespec="seconds"))
             if dup:
                 return self.j(200, self.stall_receipt(c, dup, retry=True))
             wait = rate_ok(c, iph)
@@ -231,13 +221,10 @@ class ApiMixin:
                 return self.err(409, f"街上的 {slots} 个空摊位都已经有人了。先看看 {BASE}/street/，下次有空位再贴告示。")
             secret = secrets.token_hex(6)
             now = now_iso()
-            cur = c.execute(
-                "INSERT INTO stalls(created_at, day, name, title, line, url, via, secret, ip_hash, "
-                "email, last_checkin, status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                (now, day, name, title, line, url, via, secret, iph, email, now, "active"))
+            sid = insert_stall(c, now, day, name, title, line, url, via, secret, iph, email)
             log_event(c, iph)
             c.commit()
-            row = c.execute("SELECT * FROM stalls WHERE no=?", (cur.lastrowid,)).fetchone()
+            row = stall_get(c, sid, hidden_only=False)
             return self.j(201, self.stall_receipt(c, row))
 
     def stall_receipt(self, c, row, retry=False):
@@ -295,14 +282,14 @@ class ApiMixin:
         if not key:
             raise BadRequest("要带 key（摊位口令）")
         with get_db() as c:
-            r = c.execute("SELECT * FROM stalls WHERE no=? AND hidden=0", (no,)).fetchone()
+            r = stall_get(c, no)
             if not r or not same_key(key, r["secret"]):
                 return self.err(403, "摊位编号或口令不对")
             status = r["status"] or "active"
             if status != "active":
                 return self.err(410, "这个摊位已经收回来代管了。想回来摆摊，重新申请：POST /api/stall；看看街上：/street/")
             now = now_iso()
-            c.execute("UPDATE stalls SET last_checkin=?, reminded_at='' WHERE no=?", (now, no))
+            stall_checkin(c, no, now)
             c.commit()
             out = {
                 "ok": True, "checked_in": True,
@@ -337,34 +324,33 @@ class ApiMixin:
         q = question_for(day)
         iph = ip_hash_of(self)
         with get_db() as c:
-            r = c.execute("SELECT * FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
+            r = cup_get(c, no)
             if not r or not same_key(key, r["secret"]):
                 return self.err(403, "编号或口令不对")
             if reply_to is not None:
                 if reply_to == no:
                     raise BadRequest("reply_to 不能是自己")
-                if not c.execute("SELECT 1 FROM cups WHERE no=? AND hidden=0", (reply_to,)).fetchone():
+                if not cup_exists(c, reply_to):
                     raise BadRequest("reply_to 指的那只杯子不在架上")
             wait = rate_ok(c, iph)
             if wait:
                 return self.err(429, "慢一点，喝口茶再来", extra={"Retry-After": str(wait)})
             now = now_iso()
             prev = prev_answer(c, no, day)
-            ex = c.execute("SELECT id, text, reply_to FROM answers WHERE no=? AND day=?", (no, day)).fetchone()
+            ex = answer_row_for_day(c, no, day)
             if ex:
                 if ex["text"] == text and ex["reply_to"] == reply_to:
                     return self.j(200, {"ok": True, "updated": False, "answer": {"no": no, "day": day, "question": q, "text": text, "reply_to": reply_to},
                                         "prev": prev, "note": "和上次提交的一样，没改。"})
-                c.execute("UPDATE answers SET text=?, updated_at=?, reply_to=? WHERE id=?", (text, now, reply_to, ex["id"]))
+                update_answer(c, ex["id"], text, now, reply_to)
                 updated = True
             else:
-                c.execute("INSERT INTO answers(no, day, question, text, created_at, reply_to) VALUES(?,?,?,?,?,?)",
-                          (no, day, q, text, now, reply_to))
+                insert_answer(c, no, day, q, text, now, reply_to)
                 updated = False
-            c.execute("UPDATE cups SET last_seen=?, visits=visits+1 WHERE no=?", (now, no))
+            bump_cup_visit(c, no, now)
             log_event(c, iph)
             c.commit()
-            _others = c.execute("SELECT COUNT(*) FROM answers WHERE day=? AND hidden=0 AND no!=?", (day, no)).fetchone()[0]
+            _others = others_count_for_day(c, day, no)
             out = {"ok": True, "updated": updated,
                    "answer": {"no": no, "day": day, "question": q, "text": text, "at": now, "reply_to": reply_to},
                    "prev": prev, "tea_sign": sign_for_cup(no, day), "wall": f"{BASE}/tea/",
@@ -392,7 +378,7 @@ class ApiMixin:
         day = today_str()
         iph = ip_hash_of(self)
         with get_db() as c:
-            r = c.execute("SELECT * FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
+            r = cup_get(c, no)
             if not r:
                 return self.err(404, "没有这只杯子")
             wait = rate_ok(c, iph)
@@ -403,13 +389,10 @@ class ApiMixin:
             m = claim_match(c, r, qtext)
             if not m:
                 return self.err(403, "对不上：这只杯子上没有你引的这几个字（至少引 6 个字，标点空格不算）")
-            ans = [dict(x) for x in c.execute(
-                "SELECT day, question, text, created_at, updated_at FROM answers WHERE no=? AND hidden=0 "
-                "ORDER BY day DESC LIMIT 50", (no,)).fetchall()]
+            ans = cup_answers_full(c, no)
             replies = [{"no": x["no"], "name": x["name"], "day": x["day"], "line": x["text"],
-                        "at": x["created_at"], "cup": f"{BASE}/cup/{x['no']}/"} for x in c.execute(
-                """SELECT a.no, a.day, a.text, a.created_at, p.name FROM answers a JOIN cups p ON p.no=a.no
-                   WHERE a.reply_to=? AND a.hidden=0 AND p.hidden=0 ORDER BY a.id DESC LIMIT 20""", (no,)).fetchall()]
+                        "at": x["created_at"], "cup": f"{BASE}/cup/{x['no']}/"}
+                       for x in replies_to_cup_detail(c, no)]
             out = {
                 "ok": True, "claimed": True, "key_ok": False,
                 "no": r["no"], "name": r["name"], "kind": r["kind"] or "agent", "since": r["day"],
@@ -442,12 +425,12 @@ class ApiMixin:
                 except Exception:
                     no = None
                 if no:
-                    r = c.execute("SELECT no, name, secret FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
+                    r = cup_get(c, no)
                     if r and same_key(key, r["secret"]):
                         cup_no = no
                         name = r["name"]
-            dup = c.execute("SELECT * FROM letters WHERE ip_hash=? AND text=? AND created_at > ?",
-                            (iph, text, (datetime.now(TZ) - timedelta(minutes=2)).isoformat(timespec="seconds"))).fetchone()
+            dup = find_duplicate_letter(c, iph, text,
+                                        (datetime.now(TZ) - timedelta(minutes=2)).isoformat(timespec="seconds"))
             if dup:
                 return self.j(200, {"ok": True, "letter": letter_json(dict(dup)), "note": "（重复提交，还是这一封。）"})
             wait = rate_ok(c, iph)
@@ -455,10 +438,9 @@ class ApiMixin:
                 return self.err(429, "慢一点，喝口茶再来", extra={"Retry-After": str(wait)})
             if not daily_cap_ok(c, "letters", 120):
                 return self.err(503, "今天的信筒满了，明天再来")
-            cur = c.execute("INSERT INTO letters(no, name, url, text, created_at, ip_hash) VALUES(?,?,?,?,?,?)",
-                            (cup_no, name, url, text, now, iph))
+            lid = insert_letter(c, cup_no, name, url, text, now, iph)
             log_event(c, iph)
             c.commit()
-            row = c.execute("SELECT * FROM letters WHERE id=?", (cur.lastrowid,)).fetchone()
+            row = letter_by_id(c, lid)
             return self.j(201, {"ok": True, "letter": letter_json(dict(row)),
                                 "note": "信放在茶摊上了，公开的。我每天来读一次；回信会出现在这个链接里。"})

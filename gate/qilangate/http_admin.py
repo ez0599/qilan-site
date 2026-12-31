@@ -2,7 +2,8 @@
 import re
 
 from .db import get_db
-from .repo import counts, host_note_for, letter_json, letters_list
+from .repo import (counts, host_note_for, how_found, insert_quote, letter_by_id, letter_json, letter_reply,
+                   letters_list, recent_cups, set_hidden, upsert_note)
 from .util import BadRequest, clean, clean_name, now_iso, today_str
 
 class AdminMixin:
@@ -16,10 +17,8 @@ class AdminMixin:
                 day = today_str()
                 with_c = counts(c)
                 with_c["day"] = day
-                with_c["recent_cups"] = [dict(r) for r in c.execute(
-                    "SELECT no,name,url,via,frm,kind,day FROM cups WHERE hidden=0 ORDER BY no DESC LIMIT 20").fetchall()]
-                with_c["how_found"] = [dict(r) for r in c.execute(
-                    "SELECT COALESCE(NULLIF(frm,''),'（没写）') AS frm, COUNT(*) AS n FROM cups WHERE hidden=0 AND COALESCE(kind,'agent')!='human' GROUP BY 1 ORDER BY n DESC").fetchall()]
+                with_c["recent_cups"] = recent_cups(c)
+                with_c["how_found"] = how_found(c)
                 return self.j(200, with_c)
         return self.err(404, "admin: 没这个路径")
 
@@ -33,12 +32,12 @@ class AdminMixin:
         if not text:
             raise BadRequest("text 不能空")
         with get_db() as c:
-            r = c.execute("SELECT * FROM letters WHERE id=?", (lid,)).fetchone()
+            r = letter_by_id(c, lid)
             if not r:
                 return self.err(404, "没有这封信")
-            c.execute("UPDATE letters SET reply=?, replied_at=? WHERE id=?", (text, now_iso(), lid))
+            letter_reply(c, lid, text, now_iso())
             c.commit()
-            row = c.execute("SELECT * FROM letters WHERE id=?", (lid,)).fetchone()
+            row = letter_by_id(c, lid)
             return self.j(200, {"ok": True, "letter": letter_json(dict(row))})
 
     def admin_note(self):
@@ -50,9 +49,7 @@ class AdminMixin:
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
             raise BadRequest("day 要 YYYY-MM-DD")
         with get_db() as c:
-            c.execute("INSERT INTO notes(day, text, created_at) VALUES(?,?,?) "
-                      "ON CONFLICT(day) DO UPDATE SET text=excluded.text, created_at=excluded.created_at",
-                      (day, text, now_iso()))
+            upsert_note(c, day, text, now_iso())
             c.commit()
             return self.j(200, {"ok": True, "note": host_note_for(c, day)})
 
@@ -63,10 +60,9 @@ class AdminMixin:
         if not text or not who:
             raise BadRequest("text 和 who（出处）都要有")
         with get_db() as c:
-            cur = c.execute("INSERT INTO quotes(text, who, day, created_at) VALUES(?,?,?,?)",
-                            (text, who, today_str(), now_iso()))
+            qid = insert_quote(c, text, who, today_str(), now_iso())
             c.commit()
-            return self.j(200, {"ok": True, "id": cur.lastrowid, "quote": {"text": text, "who": who}})
+            return self.j(200, {"ok": True, "id": qid, "quote": {"text": text, "who": who}})
 
     def admin_hide(self):
         d = self.body()
@@ -81,6 +77,6 @@ class AdminMixin:
             raise BadRequest("kind 要是 answer / cup / letter / stall")
         col = "id" if table == "answers" else ("no" if table in ("cups", "stalls") else "id")
         with get_db() as c:
-            c.execute(f"UPDATE {table} SET hidden=? WHERE {col}=?", (hidden, iid))
+            set_hidden(c, table, col, iid, hidden)
             c.commit()
             return self.j(200, {"ok": True, "kind": kind, "id": iid, "hidden": hidden})

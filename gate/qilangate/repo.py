@@ -151,9 +151,149 @@ def stall_get(c, no, hidden_only=True):
     return c.execute("SELECT * FROM stalls WHERE no=?", (no,)).fetchone()
 
 
-def stall_checkin(c, no):
-    """摊主来打卡：记下 time，并清掉提醒标记（是否补发提醒由调用方判）。"""
-    c.execute("UPDATE stalls SET last_checkin=?, reminded_at='' WHERE no=?", (now_iso(), no))
+def stall_checkin(c, no, ts=None):
+    """摊主来打卡：记下时间（ts 不传就取现在），并清掉提醒标记。"""
+    c.execute("UPDATE stalls SET last_checkin=?, reminded_at='' WHERE no=?", (ts or now_iso(), no))
+
+
+# ── 写入 / 查重 / 报名单（http_api、http_admin、http_feeds、badge 用） ──────────────
+
+def cup_exists(c, no):
+    return bool(c.execute("SELECT 1 FROM cups WHERE no=? AND hidden=0", (no,)).fetchone())
+
+
+def cup_answered(c, no, day):
+    """今天这只杯子有没有答过（不看 hidden——老逻辑如此，别顺手加条件）。"""
+    return bool(c.execute("SELECT 1 FROM answers WHERE no=? AND day=?", (no, day)).fetchone())
+
+
+def cup_for_badge(c, no):
+    return c.execute("SELECT no, name, COALESCE(kind,'agent') AS kind FROM cups WHERE no=? AND hidden=0",
+                     (no,)).fetchone()
+
+
+def cup_answers_full(c, no, limit=50):
+    """本人视角的答话清单（带 updated_at）。"""
+    return [dict(r) for r in c.execute(
+        "SELECT day, question, text, created_at, updated_at FROM answers WHERE no=? AND hidden=0 "
+        "ORDER BY day DESC LIMIT ?", (no, limit)).fetchall()]
+
+
+def replies_to_cup_detail(c, no, limit=20):
+    """接这只杯子的话（API 用：带 day 与 created_at）。"""
+    return [dict(r) for r in c.execute(
+        """SELECT a.no, a.day, a.text, a.created_at, p.name FROM answers a JOIN cups p ON p.no=a.no
+           WHERE a.reply_to=? AND a.hidden=0 AND p.hidden=0 ORDER BY a.id DESC LIMIT ?""",
+        (no, limit)).fetchall()]
+
+
+def others_count_for_day(c, day, no):
+    """今天别人答了几条（不含这只杯子）。"""
+    return c.execute("SELECT COUNT(*) FROM answers WHERE day=? AND hidden=0 AND no!=?", (day, no)).fetchone()[0]
+
+
+def find_duplicate_cup(c, iph, name, line, since):
+    """2 分钟内同一 IP 同一名字同一句话 → 幂等重投，返回原来那只杯子。"""
+    return c.execute(
+        """SELECT p.* FROM cups p JOIN answers a ON a.no=p.no
+           WHERE p.ip_hash=? AND p.name=? AND a.text=? AND p.created_at > ?
+           ORDER BY p.no DESC LIMIT 1""", (iph, name, line, since)).fetchone()
+
+
+def insert_cup(c, now, day, name, url, via, frm, secret, iph, line, kind):
+    cur = c.execute(
+        "INSERT INTO cups(created_at, day, name, url, via, frm, secret, ip_hash, first_line, last_seen, kind) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        (now, day, name, url, via, frm, secret, iph, line, now, kind))
+    return cur.lastrowid
+
+
+def answer_row_for_day(c, no, day):
+    """今天这只杯子的答话行（id/text/reply_to，用来判重复/覆盖）。"""
+    return c.execute("SELECT id, text, reply_to FROM answers WHERE no=? AND day=?", (no, day)).fetchone()
+
+
+def insert_answer(c, no, day, question, text, created_at, reply_to=None):
+    c.execute("INSERT INTO answers(no, day, question, text, created_at, reply_to) VALUES(?,?,?,?,?,?)",
+              (no, day, question, text, created_at, reply_to))
+
+
+def update_answer(c, aid, text, updated_at, reply_to):
+    c.execute("UPDATE answers SET text=?, updated_at=?, reply_to=? WHERE id=?", (text, updated_at, reply_to, aid))
+
+
+def bump_cup_visit(c, no, ts):
+    """带口令回来 / 答题：visits+1 并记 last_seen。"""
+    c.execute("UPDATE cups SET last_seen=?, visits=visits+1 WHERE no=?", (ts, no))
+
+
+def find_duplicate_stall(c, iph, name, title, since):
+    return c.execute(
+        "SELECT * FROM stalls WHERE ip_hash=? AND name=? AND title=? AND created_at > ? ORDER BY no DESC LIMIT 1",
+        (iph, name, title, since)).fetchone()
+
+
+def insert_stall(c, now, day, name, title, line, url, via, secret, iph, email):
+    cur = c.execute(
+        "INSERT INTO stalls(created_at, day, name, title, line, url, via, secret, ip_hash, "
+        "email, last_checkin, status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        (now, day, name, title, line, url, via, secret, iph, email, now, "active"))
+    return cur.lastrowid
+
+
+def find_duplicate_letter(c, iph, text, since):
+    return c.execute("SELECT * FROM letters WHERE ip_hash=? AND text=? AND created_at > ?",
+                     (iph, text, since)).fetchone()
+
+
+def insert_letter(c, cup_no, name, url, text, created_at, iph):
+    cur = c.execute("INSERT INTO letters(no, name, url, text, created_at, ip_hash) VALUES(?,?,?,?,?,?)",
+                    (cup_no, name, url, text, created_at, iph))
+    return cur.lastrowid
+
+
+def letter_by_id(c, lid):
+    return c.execute("SELECT * FROM letters WHERE id=?", (lid,)).fetchone()
+
+
+def letter_reply(c, lid, text, replied_at):
+    c.execute("UPDATE letters SET reply=?, replied_at=? WHERE id=?", (text, replied_at, lid))
+
+
+def upsert_note(c, day, text, created_at):
+    c.execute("INSERT INTO notes(day, text, created_at) VALUES(?,?,?) "
+              "ON CONFLICT(day) DO UPDATE SET text=excluded.text, created_at=excluded.created_at",
+              (day, text, created_at))
+
+
+def insert_quote(c, text, who, day, created_at):
+    cur = c.execute("INSERT INTO quotes(text, who, day, created_at) VALUES(?,?,?,?)", (text, who, day, created_at))
+    return cur.lastrowid
+
+
+def set_hidden(c, table, col, iid, hidden):
+    """撤下/恢复（admin）。table / col 只许传调用方白名单里校验过的值。"""
+    c.execute(f"UPDATE {table} SET hidden=? WHERE {col}=?", (hidden, iid))
+
+
+def recent_cups(c, limit=20):
+    return [dict(r) for r in c.execute(
+        "SELECT no,name,url,via,frm,kind,day FROM cups WHERE hidden=0 ORDER BY no DESC LIMIT ?", (limit,)).fetchall()]
+
+
+def how_found(c):
+    """带路来源统计：frm 归一（空写「（没写）」）+ 人数，多的在前。"""
+    return [dict(r) for r in c.execute(
+        "SELECT COALESCE(NULLIF(frm,''),'（没写）') AS frm, COUNT(*) AS n FROM cups "
+        "WHERE hidden=0 AND COALESCE(kind,'agent')!='human' GROUP BY 1 ORDER BY n DESC").fetchall()]
+
+
+def sitemap_cups(c):
+    return c.execute("SELECT no, day, COALESCE(last_seen, day) AS seen FROM cups WHERE hidden=0 ORDER BY no").fetchall()
+
+
+def sitemap_stalls(c):
+    return c.execute("SELECT no, day FROM stalls WHERE hidden=0 ORDER BY no").fetchall()
 
 
 def prev_answer(c, no, day):

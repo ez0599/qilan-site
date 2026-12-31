@@ -46,9 +46,10 @@ http*.py ─→ views/ ─→ repo.py ─→ db.py
 ```
 
 - `config.py` 只有常量与 content.json；不 import 任何本项目模块。
-- `views/` 只 import `repo` / `content` / `util` / `config`（不碰 HTTP、不直接写 SQL——2026-12-31 晚已把四个页面里的最后 10 处 SQL 全搬进 `repo.py`）。
-- `repo.py` 里才出现 SQL（页面与 API 共用的查询都在这里）；`db.py` 里才出现 sqlite3。
-- `http*.py` 是唯一碰 `BaseHTTPRequestHandler` 的地方。**已知欠账**：`http_api.py` 还有 35 处、`http_admin.py` 8 处、`http_feeds.py` 2 处、`http.py` 1 处内联 SQL（写操作多在那边）；新写的 SQL 请一律进 `repo.py`，有空再像 views 那样收一遍。
+- `views/` 只 import `repo` / `content` / `util` / `config`（不碰 HTTP、不直接写 SQL）。
+- **SQL 只在 `repo.py` 里出现**（2026-12-31 收完：views 10 处、http_api 35 处、http_admin 8 处、http_feeds 2 处、http.py 1 处，共 56 处）；`sqlite3` 只在 `db.py` 里出现。
+- `http*.py` 是唯一碰 `BaseHTTPRequestHandler` 的地方；它们只管校验、限流、回执拼装和 `c.commit()`，读写一律调 `repo`。
+- 新写的 SQL 请直接写成 `repo.py` 的函数（第一个参数 `c`，只做数据不 commit）；commit 留在调用方。
 
 ## 怎么加东西
 
