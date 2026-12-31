@@ -44,14 +44,17 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(content.sign_for_cup(13, d), content.sign_for_cup(13, d))
 
     def test_stage_for_shape(self):
-        st = content.stage_for({"cups": 23}, 0)
+        st = content.stage_for({"cups": 23}, 1)
         self.assertIn("now", st)
         self.assertIn("ladder", st)
         self.assertEqual(st["cups"], 23)
         self.assertTrue(st["ladder"])
-        # 茶摊算街上的第 1 个摊：有 1 个摊时离「一条街（10 摊）」还差 9
-        self.assertEqual(content.stage_for({"cups": 23}, 1)["next"]["left"], 9)
-        self.assertEqual(content.stage_for({"cups": 23}, 1)["next"]["have"], 1)
+        # 不算「还差几个」：没有 next / left，只报现在到哪一步
+        self.assertNotIn("next", st)
+        self.assertEqual(st["now"]["name"], "一张茶摊")
+        # 茶摊算街上的第 1 个摊；再多一位摊主（stalls=2），就是「一条街」
+        self.assertEqual(content.stage_for({"cups": 23}, 2)["now"]["name"], "一条街")
+        self.assertTrue(any(s["reached"] for s in st["ladder"]))
 
 
 if __name__ == "__main__":

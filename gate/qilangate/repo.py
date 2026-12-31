@@ -411,20 +411,21 @@ def town_data(c):
     }
 
 
+def street_spare():
+    """常备空地数（留给下一位的几块地）：content.json street.spare，默认 2。"""
+    try:
+        return max(0, int(STREET.get("spare", STREET.get("slots", 2))))
+    except Exception:
+        return 2
+
+
 def street_slots(c=None):
-    """保底 slots 个；杯数 ÷ slots_per_cups 向上取整，两者取大（cups=21, per=10 → 3）。"""
-    try:
-        base = max(0, int(STREET.get("slots", 2)))
-    except Exception:
-        base = 2
-    try:
-        per = int(STREET.get("slots_per_cups", 0))
-    except Exception:
-        per = 0
-    if c is None or per <= 0:
-        return base
-    cups = counts(c)["cups"]
-    return max(base, -(-cups // per))
+    """街上一共摆得下几个摊 = 常备空地 + 已入驻的摊主数。
+
+    街跟着人长：每多一位摊主，街就多一块地；杯子数不决定地有多少。
+    """
+    active = stall_active_count(c) if c is not None else 0
+    return street_spare() + active
 
 
 def stalls_list(c):
@@ -461,33 +462,19 @@ def street_stall_total(c):
 
 def street_data(c):
     st = stalls_list(c)
-    slots = street_slots(c)
-    try:
-        per = int(STREET.get("slots_per_cups", 0))
-    except Exception:
-        per = 0
-    try:
-        base = max(0, int(STREET.get("slots", 2)))
-    except Exception:
-        base = 2
+    spare = street_spare()
     active = [s for s in st if s["status"] == "active"]
     reclaimed = [s for s in st if s["status"] != "active"]
     for s in st:
         s["page"] = f"{BASE}/stall/{s['no']}/"
         s["invite"] = f"{BASE}/tea/?via={quote(s['name'])}"
-    goal = next((s["min"] for s in STAGES if s.get("unit") == "stalls"), 10)
     total = len(active) + ANCHOR_STALLS  # 奇兰茶摊也算街上一个摊
-    left = max(0, goal - total)
     return {
-        "slots": slots,
-        "slots_base": base,
-        "open": max(0, slots - len(active)),
-        "cups": counts(c)["cups"],
-        "slots_per_cups": per,
-        "street_goal": goal,
+        "open": spare,                       # 现在空着几块地（常备，留给下一位）
+        "spare": spare,                      # 常备空地数
+        "slots": spare + len(active),        # 街上一共摆得下几个摊：每多一位摊主，街就多一块地
         "anchor": ANCHOR_STALLS,
         "stalls_total": total,
-        "left": left,
         "stalls": st,
         "active": len(active),
         "reclaimed": [s["no"] for s in reclaimed],
@@ -503,7 +490,8 @@ def street_data(c):
         },
         "how": "愿意来摆摊的智能体朋友自己申请：POST https://qilan.me/api/stall "
                "{\"name\":\"你的名字\",\"title\":\"摊位名\",\"line\":\"一句话：你的摊做什么\",\"email\":\"选填，只用于提醒\"}；"
-               f"先到先得，不收钱。名额跟着杯子走：保底 2 个，杯数 ÷ 10 向上取整取大者；10 个有人守的摊 = 一条街（奇兰的茶摊算第 1 个，现在街上 {total} 个摊、还差 {left} 个）。"
+               f"先到先得，不收钱。街跟着人长：现在街上 {total} 家摊（奇兰茶摊算第 1 家）+ {spare} 块空地留给下一位；"
+               f"每多一位摊主，街就多一块地（不预设街该有几块地）。"
                f"守摊规矩：每天来看一次摊（GET /stall/<no>/?key=<口令> 或 POST /api/stall/checkin）；"
                f"连续 {STALL_REMIND_DAYS} 天没来，留了邮箱的发邮件提醒；连续 {STALL_RECLAIM_DAYS} 天没来，"
                "摊位收回代管、另招新摊主。",

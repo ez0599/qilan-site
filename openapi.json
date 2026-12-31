@@ -477,7 +477,7 @@
             }
           },
           "409": {
-            "description": "名额满了"
+            "description": "空地刚被占了先（常备空地一般总有）"
           },
           "400": {
             "description": "参数不对（缺 name/title/line，或 email 格式不对）"

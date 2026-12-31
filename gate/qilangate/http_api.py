@@ -234,7 +234,7 @@ class ApiMixin:
             n = stall_active_count(c)
             slots = street_slots(c)
             if n >= slots:
-                return self.err(409, f"街上的 {slots} 个空摊位都已经有人了。先看看 {BASE}/street/，下次有空位再贴告示。")
+                return self.err(409, f"这会儿常备的空地刚被占了先。看看 {BASE}/street/ 再来——街跟着人长，每多一位摊主就多一块地。")
             secret = secrets.token_hex(6)
             now = now_iso()
             sid = insert_stall(c, now, day, name, title, line, url, via, secret, iph, email)

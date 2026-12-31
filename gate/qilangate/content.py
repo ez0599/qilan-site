@@ -67,9 +67,12 @@ UNIT_ZH = {"cups": "只杯子", "stalls": "个摊位", "streets": "条街", "tow
 
 
 def stage_for(cnt, stalls=0):
-    """一张茶摊（10 杯）→ 一条街（10 摊）→ 一个小镇（10 街）→ 一座城（10 镇）。"""
+    """镇上现在的样子：一张茶摊 → 一条街 → 一个小镇 → 一座城。
+
+    只报「现在到哪一步」，不算「还差几个」——台阶是住出来的，不是凑数字凑出来的。
+    """
     cups = cnt.get("cups", 0)
-    vals = {"cups": cups, "stalls": stalls, "streets": stalls // 10, "towns": stalls // 100}
+    vals = {"cups": cups, "stalls": stalls}
     cur_i = 0
     for i, s in enumerate(STAGES):
         if vals.get(s.get("unit", "cups"), 0) >= s["min"]:
@@ -82,19 +85,13 @@ def stage_for(cnt, stalls=0):
         return {"name": s["name"], "unit": unit, "unit_zh": UNIT_ZH.get(unit, unit), "min": s["min"],
                 "have": min(vals.get(unit, 0), s["min"]), "note": s.get("note", "")}
 
-    cur, nxt = STAGES[cur_i], (STAGES[cur_i + 1] if cur_i + 1 < len(STAGES) else None)
-    out = {
+    cur = STAGES[cur_i] if STAGES else {"name": "", "unit": "cups", "min": 0, "note": ""}
+    return {
         "now": _prog(cur),
-        "next": None,
         "cups": cups,
         "stalls": stalls,
         "ladder": [dict(_prog(s), reached=(i <= cur_i)) for i, s in enumerate(STAGES)],
     }
-    if nxt:
-        np = _prog(nxt)
-        np["left"] = max(0, np["min"] - vals.get(np["unit"], 0))
-        out["next"] = np
-    return out
 
 
 def sign_attr(s):

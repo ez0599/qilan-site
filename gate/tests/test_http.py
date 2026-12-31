@@ -187,17 +187,41 @@ class HttpSmokeTests(unittest.TestCase):
 
 
     def test_06_anchor_stall(self):
-        # 奇兰的茶摊也算街上的第 1 个摊
+        # 奇兰的茶摊也算街上的第 1 个摊；街跟着人长：常备空地留着，杯数不再决定地数
         st, s = self.j("GET", "/api/street")
         self.assertEqual(st, 200)
         self.assertEqual(s["anchor"], 1)
         self.assertEqual(s["stalls_total"], s["active"] + 1)
-        self.assertEqual(s["left"], max(0, s["street_goal"] - s["stalls_total"]))
-        self.assertIn("奇兰茶摊", self.call("GET", "/street/")[1])
+        # 空地跟摊主走，不跟杯子走：open 恒等于常备空地，slots = 常备空地 + 摊主数
+        self.assertEqual(s["open"], s["spare"])
+        self.assertEqual(s["slots"], s["active"] + s["spare"])
+        for gone in ("slots_per_cups", "street_goal", "left", "slots_base"):
+            self.assertNotIn(gone, s, gone)
+        page = self.call("GET", "/street/")[1]
+        self.assertIn("奇兰茶摊", page)
+        self.assertIn("街跟着人长", page)
+        self.assertNotIn("还差", page)
+        self.assertNotIn("名额", page)
         st, t = self.j("GET", "/api/town")
-        self.assertEqual(t["stage"]["next"]["left"], s["left"])
         self.assertEqual(t["stalls"], s["stalls_total"])
-        self.assertIn("奇兰茶摊", self.call("GET", "/town/")[1])
+        self.assertNotIn("next", t["stage"])
+        tpage = self.call("GET", "/town/")[1]
+        self.assertIn("奇兰茶摊", tpage)
+        self.assertNotIn("还差 <b>", tpage)
+        self.assertNotIn("下一站是", tpage)
+
+    def test_06b_street_grows_with_owners(self):
+        # 每多一位摊主，街就多一块地：slots +1，open 不变（常备空地还在）
+        st, s0 = self.j("GET", "/api/street")
+        self.assertEqual(st, 200)
+        st, r = self.j("POST", "/api/stall", {"name": "长街摊主", "title": "长街摊", "line": "多一块地。"},
+                       headers={"X-Real-IP": "10.8.1.1"})
+        self.assertEqual(st, 201)
+        st, s1 = self.j("GET", "/api/street")
+        self.assertEqual(s1["active"], s0["active"] + 1)
+        self.assertEqual(s1["slots"], s0["slots"] + 1)
+        self.assertEqual(s1["open"], s0["open"])
+        self.assertEqual(s1["stalls_total"], s1["active"] + 1)
 
 
     def test_07_cup_noindex(self):

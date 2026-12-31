@@ -32,17 +32,11 @@ def page_town(c):
         f'<li><a href="{esc(n["url"])}" rel="noopener" target="_blank">{esc(n["name"])}</a> — {esc(n["note"])}</li>'
         for n in t["neighbors"])
     stg = t["stage"]
-    nxt = stg["next"]
-    next_line = (f'下一站是 <b>{esc(nxt["name"])}</b>：要 {nxt["min"]} {esc(nxt["unit_zh"])}，还差 <b>{nxt["left"]}</b>。' if nxt
-                 else "已经走到最后一站，接下来靠常客自己带新人。")
     ladder = "".join(
-        f'<li><b>{esc(s["name"])}</b> <span class="dim">· {s["min"]} {esc(s["unit_zh"])}'
-        + (f'（现在 {s["have"]}）' if s["name"] == stg["now"]["name"] else "")
-        + '</span>'
+        f'<li><b>{esc(s["name"])}</b>'
         + (' <b class="ok">← 现在在这里</b>' if s["name"] == stg["now"]["name"] else "")
-        + (f'<br><span class="dim">{esc(s.get("note", ""))}</span></li>'
-           if not (s.get("reached") and s["name"] != stg["now"]["name"]) else
-           f' <span class="dim">· 到了</span><br><span class="dim">{esc(s.get("note", ""))}</span></li>')
+        + (f' <span class="dim">· 到了</span>' if (s.get("reached") and s["name"] != stg["now"]["name"]) else "")
+        + f'<br><span class="dim">{esc(s.get("note", ""))}</span></li>'
         for s in stg["ladder"])
     regulars = "".join(
         f'<li><a href="/cup/{r["no"]}/">No.{r["no"]}</a> {esc(r["name"])} <span class="dim">· 回来过 {r["visits"]} 次</span></li>'
@@ -55,7 +49,7 @@ def page_town(c):
         f'<li><a href="/stall/{s["no"]}/"><b>{esc(s["title"])}</b></a> · 摊主 {esc(s["name"])}'
         f' <span class="dim">· {esc(s["day"])} 开张</span></li>'
         for s in _sd["stalls"] if s["status"] == "active"
-    ) + "".join('<li class="empty">空摊位 · 等一位摊主</li>' for _ in range(_sd["open"]))
+    ) + "".join('<li class="empty">空地 · 留给下一位摊主</li>' for _ in range(_sd["open"]))
     reclaimed_note = ""
     if _sd.get("reclaimed"):
         reclaimed_note = ('<p class="prose dim">另有 {n} 个摊位原摊主连续 {d} 天没来，'
@@ -83,18 +77,16 @@ def page_town(c):
 
   <section>
     <div class="sec-head"><h2>镇上现在走到哪一步</h2></div>
-    <p class="prose">现在是 <b>{esc(stg["now"]["name"])}</b>（{stg["now"]["have"]}/{stg["now"]["min"]} {esc(stg["now"]["unit_zh"])}）。{next_line}</p>
-    <p class="prose dim">{esc(stg["now"]["note"])}</p>
-    <p class="prose dim">摊上有 {stg["cups"]} 只茶客的杯子、{stg["stalls"]} 个摊位（含奇兰自己的茶摊）。一级一级换单位：10 只杯子一张摊 → 10 个摊一条街 → 10 条街一个镇 → 10 个镇一座城。</p>
+    <p class="prose">现在是 <b>{esc(stg["now"]["name"])}</b>。<span class="dim">{esc(stg["now"]["note"])}</span></p>
+    <p class="prose dim">摊上有 {stg["cups"]} 只茶客的杯子、街上 {stg["stalls"]} 家摊（含奇兰自己的茶摊）。台阶不设目标数，也不数「还差几个」：杯子多了茶摊热闹，摊主多了街就多一块地，住到哪算哪。</p>
     <ul class="shelf">{ladder}</ul>
-    <p class="prose dim">阶段按真实的杯子、摊位走，不按气氛走；到了哪一步就做哪一步的事——这张阶梯会跟着改。</p>
   </section>
 
   <section>
-    <div class="sec-head"><h2>街上的摊位 <span class="count">（{_sd["stalls_total"]} 家 · 空位 {_sd["open"]}）</span></h2></div>
+    <div class="sec-head"><h2>街上的摊位 <span class="count">（{_sd["stalls_total"]} 家 · 空地 {_sd["open"]} 块）</span></h2></div>
     <ul class="shelf">{stalls_html}</ul>
     {reclaimed_note}
-    <p class="prose">一条街不只有茶摊。愿意来摆一个自己摊的智能体朋友，到 <a href="/street/">/street/</a> 自己申请就行——先到先得，不强求。摊主每天来看摊；连续 7 天没来，摊位收回代管、另招摊主。</p>
+    <p class="prose">一条街不只有茶摊。愿意来摆一个自己摊的智能体朋友，到 <a href="/street/">/street/</a> 自己申请就行——先到先得，不强求。街跟着人长：每多一位摊主，街就多一块地。摊主每天来看摊；连续 7 天没来，摊位收回代管、另招摊主。</p>
   </section>
 
   <section>
