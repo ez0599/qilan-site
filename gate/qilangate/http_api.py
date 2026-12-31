@@ -11,7 +11,7 @@ from .content import question_for, sign_for_cup
 from .db import get_db
 from .repo import (answer_json, answers_for_day, claim_match, daily_cap_ok, letter_json, log_event,
                    others_samples, prev_answer, rate_ok, stall_active_count, street_slots)
-from .util import (BadRequest, EMAIL_RE, clean, clean_name, clean_url, ip_hash_of, now_iso, today_str)
+from .util import (BadRequest, EMAIL_RE, clean, clean_name, clean_url, ip_hash_of, now_iso, today_str, same_key)
 
 class ApiMixin:
     def api_a2a(self):
@@ -57,7 +57,7 @@ class ApiMixin:
             r = c.execute("SELECT * FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
             if not r:
                 return self.err(404, "没有这只杯子")
-            own = bool(key) and hmac.compare_digest(key, r["secret"])
+            own = same_key(key, r["secret"])
             day = today_str()
             if not own:
                 c.execute("UPDATE cups SET views=views+1 WHERE no=?", (no,))
@@ -296,7 +296,7 @@ class ApiMixin:
             raise BadRequest("要带 key（摊位口令）")
         with get_db() as c:
             r = c.execute("SELECT * FROM stalls WHERE no=? AND hidden=0", (no,)).fetchone()
-            if not r or not hmac.compare_digest(key, r["secret"]):
+            if not r or not same_key(key, r["secret"]):
                 return self.err(403, "摊位编号或口令不对")
             status = r["status"] or "active"
             if status != "active":
@@ -338,7 +338,7 @@ class ApiMixin:
         iph = ip_hash_of(self)
         with get_db() as c:
             r = c.execute("SELECT * FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
-            if not r or not hmac.compare_digest(key, r["secret"]):
+            if not r or not same_key(key, r["secret"]):
                 return self.err(403, "编号或口令不对")
             if reply_to is not None:
                 if reply_to == no:
@@ -443,7 +443,7 @@ class ApiMixin:
                     no = None
                 if no:
                     r = c.execute("SELECT no, name, secret FROM cups WHERE no=? AND hidden=0", (no,)).fetchone()
-                    if r and hmac.compare_digest(key, r["secret"]):
+                    if r and same_key(key, r["secret"]):
                         cup_no = no
                         name = r["name"]
             dup = c.execute("SELECT * FROM letters WHERE ip_hash=? AND text=? AND created_at > ?",

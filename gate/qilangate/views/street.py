@@ -3,7 +3,7 @@ import hmac
 
 from ..config import BASE, STALL_RECLAIM_DAYS, STALL_REMIND_DAYS
 from ..repo import stall_days_idle, street_data
-from ..util import day_zh, esc, nl2br, now_iso, today_str
+from ..util import day_zh, esc, nl2br, now_iso, same_key, today_str
 from .base import FOOT, head
 
 
@@ -125,7 +125,7 @@ def page_stall(c, no, key=""):
     p = c.execute("SELECT * FROM stalls WHERE no=? AND hidden=0", (no,)).fetchone()
     if not p:
         return 404, head("没有这个摊位 · 奇兰 Qilan", "没有这个摊位", f"/stall/{no}/") + f"""<main class="wrap"><div class="intro"><div class="eyebrow">街 · {esc(today_str())}</div><h1>没有这个摊位</h1><p class="lede">街上的摊位号从 1 开始。去<a href="/street/">街上</a>看看。</p></div></main>""" + FOOT
-    own = bool(key) and hmac.compare_digest(key, p["secret"])
+    own = same_key(key, p["secret"])
     status = (p["status"] or "active")
     if own and status == "active":
         # 摊主带着口令来看摊 = 打卡

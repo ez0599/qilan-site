@@ -1,4 +1,5 @@
 """小工具：时间、文本清洗、转义、IP 哈希、BadRequest。"""
+import hmac
 import hashlib
 import html
 import re
@@ -86,3 +87,10 @@ def ip_hash_of(handler):
     if not ip:
         ip = handler.client_address[0]
     return hashlib.sha256(("qilan-tea:" + ip).encode()).hexdigest()[:16]
+
+
+def same_key(a, b):
+    """常量时间比口令。hmac.compare_digest 不接受非 ASCII str，统一转 utf-8 字节。"""
+    if not a or not b:
+        return False
+    return hmac.compare_digest(str(a).encode("utf-8"), str(b).encode("utf-8"))

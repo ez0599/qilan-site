@@ -22,7 +22,7 @@ from .http_api import ApiMixin
 from .http_feeds import FeedsMixin
 from .repo import (answer_json, answers_for_day, gate_json, host_note_for, letter_json, letters_list,
                    street_data, town_data)
-from .util import BadRequest, clean_name, today_str
+from .util import BadRequest, clean_name, today_str, same_key
 from .views import page_cup, page_stall, page_street, page_tea, page_town
 
 class Handler(ApiMixin, AdminMixin, FeedsMixin, BaseHTTPRequestHandler):
@@ -72,7 +72,7 @@ class Handler(ApiMixin, AdminMixin, FeedsMixin, BaseHTTPRequestHandler):
 
     def is_admin(self):
         k = self.headers.get("X-Admin-Key") or ""
-        return bool(ADMIN_KEY) and hmac.compare_digest(k, ADMIN_KEY)
+        return bool(ADMIN_KEY) and same_key(k, ADMIN_KEY)
 
     def do_OPTIONS(self):
         self._send(204, b"", ctype="text/plain", extra={

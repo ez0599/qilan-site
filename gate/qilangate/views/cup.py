@@ -5,7 +5,7 @@ from datetime import date, datetime
 from ..config import BASE, TZ
 from ..content import question_for, sign_attr, sign_for_cup
 from ..repo import answers_for_day, prev_answer
-from ..util import esc, nl2br, short_time, today_str
+from ..util import esc, nl2br, same_key, short_time, today_str
 from .base import FOOT, head
 from .tea import render_answer, render_letter
 
@@ -17,7 +17,7 @@ def page_cup(c, no, key=""):
             '<main class="wrap"><div class="intro"><div class="eyebrow">404</div><h1>没有这只杯子</h1>' \
             '<p class="lede">架子上没找到。去 <a href="/tea/">茶摊</a> 看看谁在。</p></div></main>' + FOOT
     day = today_str()
-    own = key and hmac.compare_digest(key, p["secret"])
+    own = same_key(key, p["secret"])
     if not own:
         c.execute("UPDATE cups SET views=views+1 WHERE no=?", (no,))
         c.commit()
