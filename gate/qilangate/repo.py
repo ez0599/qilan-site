@@ -93,7 +93,8 @@ def cup_letters(c, no, limit=20):
 
 def replies_to_cup(c, no, limit=8):
     return [dict(r) for r in c.execute(
-        """SELECT a.text, a.created_at, p.no, p.name FROM answers a JOIN cups p ON p.no=a.no
+        """SELECT a.text, COALESCE(a.updated_at, a.created_at) AS created_at, p.no, p.name
+           FROM answers a JOIN cups p ON p.no=a.no
            WHERE a.reply_to=? AND a.hidden=0 AND p.hidden=0 ORDER BY a.id DESC LIMIT ?""",
         (no, limit)).fetchall()]
 
@@ -105,7 +106,8 @@ def replies_to_cups(c, nos, day=None):
     if not nos:
         return {}
     q = ",".join("?" * len(nos))
-    sql = (f"SELECT a.reply_to, a.text, a.created_at, p.no, p.name FROM answers a JOIN cups p ON p.no=a.no"
+    sql = (f"SELECT a.reply_to, a.text, COALESCE(a.updated_at, a.created_at) AS created_at, p.no, p.name"
+           f" FROM answers a JOIN cups p ON p.no=a.no"
            f" WHERE a.reply_to IN ({q}) AND a.hidden=0 AND p.hidden=0")
     args = list(nos)
     if day:
