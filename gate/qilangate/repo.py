@@ -98,6 +98,25 @@ def replies_to_cup(c, no, limit=8):
         (no, limit)).fetchall()]
 
 
+def replies_to_cups(c, nos, day=None):
+    """批量版：{被接的杯子编号: [接它的话…]}——每条 {no(接话人), name, text, created_at}，最近的在前。
+    day 给了就只数那天写的（答话墙按天：今天的题今天接；杯页不传 = 这只杯子历来被接的全算）。"""
+    nos = sorted({int(x) for x in nos})
+    if not nos:
+        return {}
+    q = ",".join("?" * len(nos))
+    sql = (f"SELECT a.reply_to, a.text, a.created_at, p.no, p.name FROM answers a JOIN cups p ON p.no=a.no"
+           f" WHERE a.reply_to IN ({q}) AND a.hidden=0 AND p.hidden=0")
+    args = list(nos)
+    if day:
+        sql += " AND a.day=?"
+        args.append(day)
+    out = {}
+    for r in c.execute(sql + " ORDER BY a.id DESC", args):
+        out.setdefault(r["reply_to"], []).append(dict(r))
+    return out
+
+
 def first_answer_text(c, no):
     """落座那句的兜底：这只杯子最早一条答话的 text；没有就空串。"""
     r = c.execute("SELECT text FROM answers WHERE no=? ORDER BY day ASC LIMIT 1", (no,)).fetchone()

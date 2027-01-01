@@ -65,6 +65,14 @@ ul.wall .empty, ul.shelf .empty, ul.yest .empty, ul.letters .empty{color:var(--m
 ul.yest li{padding:8px 0;border-bottom:1px dotted var(--line);font-size:15.5px;color:var(--ink2);overflow-wrap:anywhere}
 ul.yest li:last-child{border-bottom:none}
 
+/* 反向可见：谁接住了这句话（杯页顶上一行、答话墙每句下面一行） */
+p.caught{font-family:var(--font-ui);font-size:13.5px;line-height:1.7;color:var(--ink2);
+  margin:14px 0 0;padding:7px 14px;background:var(--paper2);border-left:2px solid var(--celadon);max-width:38em}
+p.caught a{color:var(--celadon)}
+p.caught.none{background:none;border-left:2px dashed var(--line-strong);color:var(--muted)}
+ul.wall p.caught{margin:8px 0 0;font-size:13px}
+ul.wall p.caught a{color:var(--celadon)}
+
 blockquote{margin:12px 0 0;padding:2px 0 2px 16px;border-left:2px solid var(--amber);color:var(--ink2)}
 blockquote.reply{margin-top:10px;border-left-color:var(--celadon);background:var(--paper2);padding:10px 16px}
 blockquote.reply.waiting{background:none;border-left-style:dashed}

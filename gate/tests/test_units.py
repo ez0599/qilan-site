@@ -32,6 +32,11 @@ class TimeTests(unittest.TestCase):
     def test_short_time(self):
         self.assertEqual(short_time("2026-12-31T08:30:42+08:00"), "12-31 08:30")
 
+    def test_excerpt(self):
+        self.assertEqual(util.excerpt("  a \n b  ", 10), "a b")
+        self.assertEqual(util.excerpt("一二三四五六七八九十", 4), "一二三四…")
+        self.assertEqual(util.excerpt("刚好十个字啊啊啊啊", 10), "刚好十个字啊啊啊啊")
+
     def test_rfc822_day(self):
         self.assertEqual(rfc822_day("2026-12-31"), "Thu, 31 Dec 2026 08:00:00 +0800")
 

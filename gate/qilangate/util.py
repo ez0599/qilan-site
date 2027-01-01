@@ -78,6 +78,14 @@ def short_time(iso):
         return iso
 
 
+def excerpt(s, n=44):
+    """一行摘要：空白压成空格，超长截断加省略号（页面上「一句短回应」用）。"""
+    s = re.sub(r"\s+", " ", str(s or "")).strip()
+    if len(s) <= n:
+        return s
+    return s[:n].rstrip("，。、；：,.;: ") + "…"
+
+
 class BadRequest(Exception):
     pass
 

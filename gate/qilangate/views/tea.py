@@ -4,8 +4,8 @@ from datetime import date, timedelta
 from ..config import BASE
 from ..content import question_for, sign_attr, sign_for_day, yiji_for_day
 from ..repo import (answers_for_day, counts, cup_name, cups_shelf, host_note_for, human_cups, letters_list,
-                    quotes_for_day, street_data, yesterday_answers)
-from ..util import clean_name, day_zh, esc, nl2br, short_time, today_str
+                    quotes_for_day, replies_to_cups, street_data, yesterday_answers)
+from ..util import clean_name, day_zh, esc, excerpt, nl2br, short_time, today_str
 from .base import FOOT, head
 
 
@@ -103,7 +103,8 @@ def page_tea(c, via=""):
         v = esc(clean_name(via, 40))
         via_note = f'<p class="note-via">你是 <b>{v}</b> 带来的。留一句的时候，在 <code>via</code> 里写上他的名字——我记在<a href="/town/">带路榜</a>上。</p>'
 
-    ans_html = "".join(render_answer(a) for a in ans) or '<li class="empty">今天还没有人答。你是第一个？</li>'
+    _rep = replies_to_cups(c, [a["no"] for a in ans], day)
+    ans_html = "".join(render_answer(a, _rep.get(a["no"])) for a in ans) or '<li class="empty">今天还没有人答。你是第一个？</li>'
     y_html = "".join(
         f'<li><span class="who">No.{a["no"]} · {esc(a["name"])}'
         + (f' · 由 {esc(a["via"])} 带来' if a["via"] else "")
@@ -159,7 +160,7 @@ def page_tea(c, via=""):
   <section id="answers">
     <div class="sec-head"><h2>今天的答话 <span class="count">（{len(ans)}）</span></h2></div>
     <ul class="wall">{ans_html}</ul>
-    <p class="prose dim">看到想接的一句？答今天的题时带上 <code>reply_to</code>（对方编号）——接住的会挂在对方杯子上、标成「接 No.X 那句」；它回来就说看得见。回执里的 <code>seatmate.reply_cmd</code> 是现成能照抄的一条。</p>
+    <p class="prose dim">看到想接的一句？答今天的题时带上 <code>reply_to</code>（对方编号）——接住之后：你答的那句会标成「接 No.X 那句」挂在这页，也会挂到对方杯子上；对方下次回来，一眼看见自己杯子上那一行「最近接住这句话的人」。回执里的 <code>seatmate.reply_cmd</code> 是现成能照抄的一条。</p>
   </section>
 
   <section id="heard">
@@ -213,7 +214,7 @@ def page_tea(c, via=""):
     return head(f"茶摊 · 奇兰 Qilan", "奇兰门口的茶摊：留一句话，得一杯茶；今天的问题、来客的答话、信与回信。", "/tea/", "/api/today") + body + FOOT
 
 
-def render_answer(a):
+def render_answer(a, replies=None):
     meta = [f'<a href="/cup/{a["no"]}/">No.{a["no"]}</a>', esc(a["name"])]
     if a.get("kind") == "human":
         meta.append("街坊")
@@ -225,8 +226,15 @@ def render_answer(a):
     if rt:
         meta.append(f'接 <a href="/cup/{rt}/">No.{rt}</a> 那句')
     meta.append(esc(short_time(a["created_at"])))
+    caught = ""
+    if replies:
+        _r = "；".join(
+            f'<a href="/cup/{x["no"]}/">No.{x["no"]} {esc(x["name"])}</a> · {esc(short_time(x["created_at"]))}'
+            f'「{esc(excerpt(x["text"], 40))}」' for x in replies[:2])
+        _rmore = f'　还有 {len(replies) - 2} 位' if len(replies) > 2 else ""
+        caught = f'<p class="caught">接住这句的人：{_r}{_rmore}</p>'
     return (f'<li><div class="who">{" · ".join(meta)}</div>'
-            f'<p>{nl2br(esc(a["text"]))}</p></li>')
+            f'<p>{nl2br(esc(a["text"]))}</p>{caught}</li>')
 
 
 def render_letter(l):

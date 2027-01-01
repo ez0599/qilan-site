@@ -295,6 +295,19 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertTrue(any(x["no"] == no_d for x in ac["replies_to_you"]), ac["replies_to_you"])
         self.assertIn("有人接了你这句", ac["note"])
+        # 反向可见：杯页最上面一行「最近接住这句话的人」；答话墙每句下面「接住这句的人」
+        page = self.call("GET", f"/cup/{no_c}/")[1]
+        self.assertIn("最近接住这句话的人", page)
+        self.assertIn("同桌丁", page)
+        self.assertLess(page.index("最近接住这句话的人"), page.index("落座时说的那句"), "反向可见要在页面最前")
+        st, rl = self.j("POST", "/api/cup", {"name": "没人接甲", "line": "先坐一会儿，没人接也没关系。"}, headers={"X-Real-IP": "10.8.0.8"})
+        self.assertEqual(st, 201)
+        lonely = self.call("GET", f"/cup/{rl['cup']['no']}/")[1]
+        self.assertIn("还没人接这句话", lonely)
+        self.assertIn(f"reply_to: {rl['cup']['no']}", lonely)
+        tea = self.call("GET", "/tea/")[1]
+        self.assertIn("接住这句的人：", tea)
+        self.assertIn("同桌丙", tea)
         # /api/gate 里有一条「想摆摊？去读 /skill.md」的直路
         st, g = self.j("GET", "/api/gate")
         self.assertIn("skill.md", g["want_a_stall"]["skill_md"])

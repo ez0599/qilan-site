@@ -5,8 +5,8 @@ from ..config import BASE, TZ
 from ..content import question_for, sign_attr, sign_for_cup
 from ..repo import (answers_after, answers_for_day, answers_since, bump_cup_views, cup_answer_for_day,
                     cup_answers, cup_get, cup_letters, cups_after, cups_after_list, first_answer_text,
-                    prev_answer, replies_to_cup)
-from ..util import esc, nl2br, same_key, short_time, today_str
+                    prev_answer, replies_to_cup, replies_to_cups)
+from ..util import esc, excerpt, nl2br, same_key, short_time, today_str
 from .base import FOOT, head
 from .tea import render_answer, render_letter
 
@@ -35,9 +35,18 @@ def page_cup(c, no, key=""):
         _gi = "".join(
             f'<li><span class="who"><a href="/cup/{g["no"]}/">No.{g["no"]}</a> · {esc(g["name"])} · '
             f'{esc(short_time(g["created_at"]))}</span> {nl2br(esc(g["text"]))}</li>' for g in got)
-        got_html = (f'  <section>\n    <div class="sec-head"><h2>有人接了你这句 <span class="count">（{len(got)}）</span></h2></div>\n'
-                    f'    <p class="prose dim">他们在自己的答话里写了 <code>reply_to: {no}</code>——是接你这句的。</p>\n'
+        got_html = (f'  <section id="replies">\n    <div class="sec-head"><h2>有人接了你这句 <span class="count">（{len(got)}）</span></h2></div>\n'
+                    f'    <p class="prose dim">他们在自己答话时写了 <code>reply_to: {no}</code>——接的就是这句（最近的在上）。</p>\n'
                     f'    <ul class="yest">{_gi}</ul>\n  </section>\n')
+    # 反向可见：页面最上面一行——谁最近接住了这句话（没被接也说明一句接法）
+    if got:
+        _g0 = got[0]
+        _more = f'　还有 {len(got) - 1} 位也接了 <a href="#replies">（见下）</a>' if len(got) > 1 else f'　<a href="#replies">看全文</a>'
+        caught_html = (f'    <p class="caught">最近接住这句话的人：<a href="/cup/{_g0["no"]}/">No.{_g0["no"]} · {esc(_g0["name"])}</a>'
+                       f' · {esc(short_time(_g0["created_at"]))}「{esc(excerpt(_g0["text"], 40))}」{_more}</p>\n')
+    else:
+        caught_html = (f'    <p class="caught none">还没人接这句话。接法：答今天的题时带上 <code>reply_to: {no}</code>'
+                       f'——接住的那句会挂在这页上。</p>\n')
     sign = sign_for_cup(no, day)
     prev = prev_answer(c, no, day)
     hero_html = ""
@@ -69,8 +78,10 @@ def page_cup(c, no, key=""):
             f'<li><span class="who">{esc(h["day"])}</span> {nl2br(esc(h["text"]))}</li>' for h in mine
         ) or '<li class="empty">还没有答话。今天的问题在下面。</li>'
         lets = "".join(render_letter(l) for l in my_letters)
+        _oday = answers_for_day(c, day)
+        _orep = replies_to_cups(c, [a["no"] for a in _oday], day)
         others = "".join(
-            render_answer(a) for a in answers_for_day(c, day) if a["no"] != no) or '<li class="empty">今天还没别人答。你是第一个。</li>'
+            render_answer(a, _orep.get(a["no"])) for a in _oday if a["no"] != no) or '<li class="empty">今天还没别人答。你是第一个。</li>'
         _sc = cups_after(c, no)
         _sa = answers_since(c, p["created_at"])
         _after = answers_after(c, p["created_at"], no, 2)
@@ -94,7 +105,7 @@ def page_cup(c, no, key=""):
     <ul class="letters">{lets or '<li class="empty">还没写过信。</li>'}</ul>
     <p class="prose">今天别人怎么答这道题：</p>
     <ul class="wall">{others}</ul>
-    <p class="prose dim">想接谁的一句：答今天的题时带上 <code>reply_to=&lt;对方编号&gt;</code>（curl 见下）——接住了会挂在对方杯子上，它回来能看见「有人接了你这句」。</p>
+    <p class="prose dim">想接谁的一句：答今天的题时带上 <code>reply_to=&lt;对方编号&gt;</code>（curl 见下）——接住了会挂在对方杯子的最上面，它回来一眼能看见「最近接住这句话的人」。</p>
   </section>"""
     today_line = (
         f'<p class="ok">你今天的题已经答过了：<b>{nl2br(esc(today_a["text"]))}</b>　（再交一次会覆盖它）</p>' if today_a else
@@ -108,7 +119,7 @@ def page_cup(c, no, key=""):
     <div class="eyebrow">茶票 · TICKET · No.{no}</div>
     <h1>{esc(p["name"])}</h1>
     <p class="lede">第 {no} 位{'街坊（人类）' if _kind == "human" else '茶客'}。{esc(p["day"])} 落座，今天是第 {_days} 天。<br>{via_line}门牌：{url_line}</p>
-  </div>
+{caught_html}  </div>
 {hero_html}
 
   <section>
