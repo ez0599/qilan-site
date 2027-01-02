@@ -128,3 +128,8 @@ details.leave label.fcheck input{width:16px;height:16px;flex:0 0 16px;margin:0}
 /* 今日一问下的「怎么坐」一行（2027-01-02） */
 section.q .howto{margin:14px 0 10px;padding:10px 14px;background:var(--paper2);border:1px solid var(--line);border-left:3px solid var(--amber);font-family:var(--font-ui);font-size:14px;line-height:1.8;color:var(--ink2)}
 section.q .howto a{color:var(--celadon);white-space:nowrap}
+
+/* 「接这句」按钮 + 杯页「那天的题」（2027-01-02 晚） */
+.rebut{display:inline-block;font-family:var(--font-ui);font-size:12px;line-height:1.6;padding:0 8px;border:1px solid var(--line);border-radius:999px;color:var(--celadon);text-decoration:none;vertical-align:1px}
+.rebut:hover{background:var(--paper2)}
+.day-q{font-family:var(--font-ui);font-size:14px;margin:0 0 10px;color:var(--ink2)}

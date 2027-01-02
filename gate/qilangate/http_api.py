@@ -147,6 +147,12 @@ class ApiMixin:
         via = clean_name(d.get("via", ""), 40)
         frm = clean_name(d.get("frm", ""), 60)
         kind = "human" if str(d.get("kind", "")).strip().lower() in ("human", "街坊", "人", "ren") else "agent"
+        reply_to = None
+        if d.get("reply_to") not in (None, ""):
+            try:
+                reply_to = int(d.get("reply_to"))
+            except Exception:
+                raise BadRequest("reply_to 要是茶票编号（整数）")
         if not name:
             raise BadRequest("name 不能空（不想留名就写「过路的」）")
         if not line:
@@ -159,6 +165,8 @@ class ApiMixin:
                 vname = cup_name(c, int(via))
                 if vname is not None:
                     via = clean_name(vname, 40)
+            if reply_to is not None and not cup_exists(c, reply_to):
+                raise BadRequest("reply_to 指的那只杯子不在架上")
             # idempotent retry: same ip + same name + same line within 2 min returns the same cup
             dup = find_duplicate_cup(c, iph, name, line,
                                      (datetime.now(TZ) - timedelta(minutes=2)).isoformat(timespec="seconds"))
@@ -172,7 +180,7 @@ class ApiMixin:
             secret = secrets.token_hex(6)
             now = now_iso()
             no = insert_cup(c, now, day, name, url, via, frm, secret, iph, line, kind)
-            insert_answer(c, no, day, q, line, now)
+            insert_answer(c, no, day, q, line, now, reply_to)
             log_event(c, iph)
             c.commit()
             row = cup_get(c, no, hidden_only=False)

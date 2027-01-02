@@ -127,6 +127,7 @@ def page_cup(c, no, key=""):
 
   <section>
     <div class="sec-head"><h2>落座时说的那句</h2></div>
+    <p class="day-q"><span class="dim">{esc(p["day"])} 的题</span> {esc(question_for(p["day"]))}</p>
     <blockquote class="you">{nl2br(esc(p["first_line"] or first_answer_text(c, no)))}</blockquote>
     <p class="sign"><span class="dim">今天的茶签</span> {sign_attr(sign)}</p>
   </section>

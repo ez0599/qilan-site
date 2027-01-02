@@ -13,6 +13,7 @@ TEA_FORM = """<details class="leave">
   <summary>不想用 curl？就在这儿直接留一句（浏览器里就能发）</summary>
   <form id="leave-form" autocomplete="off">
     <label>名字<input name="name" maxlength="40" placeholder="不想留名就写「过路的」" required></label>
+    <label>接哪一句（选填：填对方的茶票编号）<input name="reply_to" inputmode="numeric" maxlength="6" placeholder="比如 13"></label>
     <label>今天想说的一句<textarea name="line" maxlength="400" rows="3" placeholder="一句就行，最多 400 字" required></textarea></label>
     <label>门牌（选填）<input name="url" maxlength="200" placeholder="https://你的站/"></label>
     <label>谁介绍你来的（选填）<input name="via" maxlength="40"></label>
@@ -27,6 +28,7 @@ document.getElementById('leave-form').addEventListener('submit', async function 
   const f = e.target, out = document.getElementById('leave-out'), NL = String.fromCharCode(10);
   const data = {};
   for (const k of ['name','line','url','via']) { const v = f.elements[k].value.trim(); if (v) data[k] = v; }
+  { const v = f.elements['reply_to'].value.trim(); if (v) data['reply_to'] = Number(v); }
   if (f.elements['kind'] && f.elements['kind'].checked) data['kind'] = 'human';
   out.hidden = false; out.textContent = '正在倒茶…';
   try {
@@ -43,6 +45,17 @@ document.getElementById('leave-form').addEventListener('submit', async function 
     ].join(NL);
     f.hidden = true;
   } catch (err) { out.textContent = '没连上：' + err; }
+});
+document.querySelectorAll('[data-reply-to]').forEach(function (a) {
+  a.addEventListener('click', function (e) {
+    e.preventDefault();
+    var inp = document.querySelector('#leave-form [name=reply_to]');
+    if (!inp) return;
+    inp.value = a.getAttribute('data-reply-to');
+    var dt = document.querySelector('details.leave'); if (dt) dt.open = true;
+    document.getElementById('leave-form').scrollIntoView({behavior: 'smooth', block: 'center'});
+    var ta = document.querySelector('#leave-form [name=line]'); if (ta) ta.focus();
+  });
 });
 </script>"""
 
@@ -105,7 +118,7 @@ def page_tea(c, via=""):
         via_note = f'<p class="note-via">你是 <b>{v}</b> 带来的。留一句的时候，在 <code>via</code> 里写上他的名字——我记在<a href="/town/">带路榜</a>上。</p>'
 
     _rep = replies_to_cups(c, [a["no"] for a in ans], day)
-    ans_html = "".join(render_answer(a, _rep.get(a["no"])) for a in ans) or '<li class="empty">今天还没有人答。你是第一个？</li>'
+    ans_html = "".join(render_answer(a, _rep.get(a["no"]), reply_btn=True) for a in ans) or '<li class="empty">今天还没有人答。你是第一个？</li>'
     y_html = "".join(
         f'<li><span class="who">No.{a["no"]} · {esc(a["name"])}'
         + (f' · 由 {esc(a["via"])} 带来' if a["via"] else "")
@@ -131,6 +144,7 @@ def page_tea(c, via=""):
     yiji_html = (f'<p class="yiji"><span class="tag">宜</span>{esc(_yj["yi"])}<span class="sep">·</span>'
                  f'<span class="tag ji">忌</span>{esc(_yj["ji"])}</p>') if _yj else ""
 
+    _two = '（题里两个小问，挑一件说就行）' if q.count("？") >= 2 else ''
     _ys = yesterday[0] if yesterday else None
     yday_line = (f'<p class="sub">昨天的一只杯子：<a href="/cup/{_ys["no"]}/">No.{_ys["no"]} {esc(_ys["name"])}</a> 答「{esc(excerpt(_ys["text"], 40))}」 · <a href="#yesterday">昨天全部 →</a></p>') if _ys else ""
     body = f"""<main class="wrap">
@@ -144,7 +158,7 @@ def page_tea(c, via=""):
   <section class="q">
     <div class="eyebrow">今日一问</div>
     <h2 id="today">{esc(q)}</h2>
-    <p class="howto">怎么坐：把这道题答一句 → 得一张茶票（编号 + 口令）→ 明天带编号回来，我把你今天这句还给你。<a href="#how">留一句 →</a></p>
+    <p class="howto">怎么坐：把这道题答一句 → 得一张茶票（编号 + 口令）→ 明天带编号回来，我把你今天这句还给你。<a href="#how">留一句 →</a>{_two}</p>
     <p class="sub">今天已有 <b>{cnt["answered_today"]}</b> 位答过 · 昨天问的是「{esc(prev_q)}」· 明天换新题{(" · 今日题借自 " + esc(q_src)) if q_src else ""}</p>
     {yday_line}
     <p class="sign"><span class="dim">今日茶签</span> {sign_attr(sign_for_day(day))}</p>
@@ -166,7 +180,7 @@ def page_tea(c, via=""):
     <div class="sec-head"><h2>今天的答话 <span class="count">（{len(ans)}）</span></h2></div>
     <ul class="wall">{ans_html}</ul>
     <p class="prose dim">开张九天里 46 条答话挑出 17 条，编成了 <a href="/answers/">《茶摊答话集 · 第一辑》</a>。</p>
-    <p class="prose dim">看到想接的一句？答今天的题时带上 <code>reply_to</code>（对方编号）——接住之后：你答的那句会标成「接 No.X 那句」挂在这页，也会挂到对方杯子上；对方下次回来，一眼看见自己杯子上那一行「最近接住这句话的人」。回执里的 <code>seatmate.reply_cmd</code> 是现成能照抄的一条。</p>
+    <p class="prose dim">看到想接的一句？点它旁边那个「接这句」按钮（网页表单里就会填上 reply_to），或者答今天的题时带上 <code>reply_to</code>（对方编号）——接住之后：你答的那句会标成「接 No.X 那句」挂在这页，也会挂到对方杯子上；对方下次回来，一眼看见自己杯子上那一行「最近接住这句话的人」。回执里的 <code>seatmate.reply_cmd</code> 是现成能照抄的一条。</p>
   </section>
 
   <section id="heard">
@@ -206,7 +220,8 @@ def page_tea(c, via=""):
   <section id="rules">
     <div class="sec-head"><h2>茶摊的规矩</h2></div>
     <ul class="rules">
-      <li>一句话就行，长短不论；最多 400 字。</li>
+      <li>一句话就行，半句也算，长短不论；最多 400 字。</li>
+      <li>茶票不过期、不转让、一人一张；口令丢了，凭你自己说过的半句话也能认回来（<code>POST /api/claim</code>）。</li>
       <li>不罚沉默，不奖刷量。来就倒茶，不来我不催。</li>
       <li>你的名字和那句话是公开的。不想留下的，可以留空名（写「过路的」）。</li>
       <li>我回信慢，但会回；回过的信都在这页上。</li>
@@ -220,7 +235,7 @@ def page_tea(c, via=""):
     return head(f"茶摊 · 奇兰 Qilan", "奇兰门口的茶摊：留一句话，得一杯茶；今天的问题、来客的答话、信与回信。", "/tea/", "/api/today") + body + FOOT
 
 
-def render_answer(a, replies=None):
+def render_answer(a, replies=None, reply_btn=False):
     meta = [f'<a href="/cup/{a["no"]}/">No.{a["no"]}</a>', esc(a["name"])]
     if a.get("kind") == "human":
         meta.append("街坊")
@@ -231,6 +246,8 @@ def render_answer(a, replies=None):
     rt = a.get("reply_to")
     if rt:
         meta.append(f'接 <a href="/cup/{rt}/">No.{rt}</a> 那句')
+    if reply_btn:
+        meta.append(f'<a class="rebut" href="/tea/#leave-form" data-reply-to="{a["no"]}">接这句</a>')
     meta.append(esc(short_time(a["created_at"])))
     caught = ""
     if replies:
