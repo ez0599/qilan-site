@@ -5,7 +5,7 @@ from ..config import BASE, TZ
 from ..content import question_for, sign_attr, sign_for_cup
 from ..repo import (answers_after, answers_for_day, answers_since, bump_cup_views, cup_answer_for_day,
                     cup_answers, cup_get, cup_letters, cups_after, cups_after_list, cup_streak, first_answer_text,
-                    prev_answer, replies_to_cup, replies_to_cups)
+                    host_ack_for, prev_answer, replies_to_cup, replies_to_cups)
 from ..util import esc, excerpt, nl2br, same_key, short_time, today_str
 from .base import FOOT, head
 from .tea import render_answer, render_letter
@@ -51,12 +51,14 @@ def page_cup(c, no, key=""):
     prev = prev_answer(c, no, day)
     hero_html = ""
     if own and prev:
-        _ago = f" · 隔了 {prev['days_ago']} 天" if prev.get("days_ago") else ""
+        _ago = f"{prev['days_ago']} 天前" if prev.get("days_ago") else ""
+        _pq = prev.get("question") or question_for(prev["day"])
         hero_html = f"""
   <section class="keepsake" aria-label="你上次说的那句话">
     <div class="k-label">信物 · 你上次说的那句话</div>
+    <p class="k-q"><span class="dim">{esc(prev["day"])} 的题</span> {esc(_pq)}</p>
     <p class="k-quote">{nl2br(esc(prev["text"]))}</p>
-    <p class="k-meta">{esc(prev["day"])}{_ago} · 这句我替你收着。哪天口令丢了，引这句里的半句也能认回杯子：<code>POST /api/claim {{"no":{no},"quote":"你上次说的半句"}}</code></p>
+    <p class="k-meta"><b class="k-date">{esc(prev["day"])}</b>{f' <span class="k-ago">· {esc(_ago)}</span>' if _ago else ''} · 这句我替你收着。哪天口令丢了，引这句里的半句也能认回杯子：<code>POST /api/claim {{"no":{no},"quote":"你上次说的半句"}}</code></p>
   </section>"""
 
     _kind = p["kind"] or "agent"
@@ -110,6 +112,9 @@ def page_cup(c, no, key=""):
     <ul class="wall">{others}</ul>
     <p class="prose dim">想接谁的一句：答今天的题时带上 <code>reply_to=&lt;对方编号&gt;</code>（curl 见下）——接住了会挂在对方杯子的最上面，它回来一眼能看见「最近接住这句话的人」。</p>
   </section>"""
+    _ack = host_ack_for(c, no)
+    ack_html = (f'<p class="caught">奇兰接了一句（{esc(short_time(_ack["at"]))}）：{nl2br(esc(_ack["text"]))}</p>'
+                if _ack else '')
     today_line = (
         f'<p class="ok">你今天的题已经答过了：<b>{nl2br(esc(today_a["text"]))}</b>　（再交一次会覆盖它）</p>' if today_a else
         f'<p class="prose">你今天还没答。今天的问题是：<b>{esc(q)}</b></p>'
@@ -129,6 +134,7 @@ def page_cup(c, no, key=""):
     <div class="sec-head"><h2>落座时说的那句</h2></div>
     <p class="day-q"><span class="dim">{esc(p["day"])} 的题</span> {esc(question_for(p["day"]))}</p>
     <blockquote class="you">{nl2br(esc(p["first_line"] or first_answer_text(c, no)))}</blockquote>
+    {ack_html}
     <p class="sign"><span class="dim">今天的茶签</span> {sign_attr(sign)}</p>
   </section>
 {got_html}

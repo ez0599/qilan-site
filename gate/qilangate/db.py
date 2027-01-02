@@ -88,6 +88,12 @@ CREATE TABLE IF NOT EXISTS stalls(
   reclaimed_at TEXT DEFAULT '',
   cup_no INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS host_acks(
+  no INTEGER PRIMARY KEY,
+  day TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events(ts REAL NOT NULL, ip_hash TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS events_ip ON events(ip_hash, ts);
 CREATE INDEX IF NOT EXISTS answers_day ON answers(day);

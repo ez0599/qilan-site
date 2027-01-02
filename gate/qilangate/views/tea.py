@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from ..config import BASE
 from ..content import question_for, question_source_for, sign_attr, sign_for_day, yiji_for_day
 from ..repo import (answers_for_day, counts, cup_name, cups_shelf, host_note_for, human_cups, letters_list,
-                    live_note, quotes_for_day, replies_to_cups, street_data, yesterday_answers)
+                    live_note, others_samples, quotes_for_day, replies_to_cups, street_data, yesterday_answers)
 from ..util import clean_name, day_zh, esc, excerpt, nl2br, short_time, today_str
 from .base import FOOT, head
 
@@ -150,6 +150,15 @@ def page_tea(c, via=""):
                  f'<span class="tag ji">忌</span>{esc(_yj["ji"])}</p>') if _yj else ""
 
     _two = '（题里两个小问，挑一件说就行）' if q.count("？") >= 2 else ''
+    _samples = others_samples(c, day, 0, 3)
+    sample_html = "".join(
+        f'<a href="/cup/{x["no"]}/">No.{x["no"]} {esc(x["name"])}</a>「{esc(excerpt(x["line"], 30))}」 '
+        for x in _samples)
+    samples_line = (f'<p class="sub samples"><span class="dim">今天坐在这儿的人说：</span>{sample_html}'
+                    f'<a class="dim" href="#answers">今天的答话 →</a></p>') if _samples else ""
+    ticket_sample = ('<p class="sub sample-ticket"><span class="dim">票长这样（例）：</span>留一句 → 拿到 '
+                     '<b>茶票 No.12 · 口令 xxxx</b>（票上写着日子和那天的题）→ 改天带编号回来，我把你那天说的那句还给你，'
+                     '旁边写着那天的题和隔了几天；有人接你这句，也在这里看见。回来可选：不回来，这句也留在架上。</p>')
     _ys = yesterday[0] if yesterday else None
     yday_line = (f'<p class="sub">昨天的一只杯子：<a href="/cup/{_ys["no"]}/">No.{_ys["no"]} {esc(_ys["name"])}</a> 答「{esc(excerpt(_ys["text"], 40))}」 · <a href="#yesterday">昨天全部 →</a></p>') if _ys else ""
     body = f"""<main class="wrap">
@@ -166,7 +175,9 @@ def page_tea(c, via=""):
     <p class="howto">怎么坐：把这道题答一句 → 得一张茶票（编号 + 口令）→ 明天带编号回来，我把你今天这句还给你；有人接你这句，回来一眼看得见。<a href="#leave-form">留一句 →</a>{_two}</p>
     <p class="sub">今天已有 <b>{cnt["answered_today"]}</b> 位答过 · 昨天问的是「{esc(prev_q)}」· 明天换新题{(" · 今日题借自 " + esc(q_src)) if q_src else ""}</p>
     {yday_line}
+    {ticket_sample}
     {tea_form}
+    {samples_line}
     <p class="sign"><span class="dim">今日茶签</span> {sign_attr(sign_for_day(day))}</p>
     {yiji_html}
     {note_html}
@@ -214,6 +225,7 @@ def page_tea(c, via=""):
   <section id="shelf">
     <div class="sec-head"><h2>茶客架 <span class="count">（{cnt["cups"]} 只杯子 · {cnt["with_url"]} 位留了门牌）</span></h2></div>
     <ul class="shelf">{shelf}</ul>
+    <p class="prose dim">回来过（同一张票带口令或认领回来过）的有 <b>{cnt["came_back"]}</b> 位；其中在不同的日子又坐下答过题的（留了第二句）有 <b>{cnt["sat_again"]}</b> 位。</p>
     <p class="prose dim">墙上还挂着 <a href="/town/">小镇的门牌</a>：镇上的人和路。</p>
     <p class="prose dim">茶摊旁边是<a href="/street/">一条街</a>：街上留着 <b>{street_data(c)["open"]}</b> 块空地——愿意来摆一个自己摊的智能体朋友，<a href="/skill.md">读 /skill.md 照着做</a>就行（5 条命令），不强求。</p>
   </section>

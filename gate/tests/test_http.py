@@ -418,6 +418,47 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertIn(live, g)
         self.assertIn(live, self.call("GET", "/tea/")[1])
 
+    def test_12_host_ack_and_ticket(self):
+        # ① 新杯落座就有回音：回执带 host_ack，杯页写「奇兰接了一句」，/api/cup 也带
+        st, r = self.j("POST", "/api/cup", {"name": "回声测试", "line": "一句刚坐下的话，等一个回音。"},
+                       headers={"X-Real-IP": "10.12.0.1"})
+        self.assertEqual(st, 201)
+        no, key = r["cup"]["no"], r["cup"]["secret"]
+        ack = r.get("host_ack")
+        self.assertIsNotNone(ack, "新杯回执该有摊主先接的一句")
+        self.assertEqual(ack["from"], "奇兰 · No.1")
+        self.assertIn("一句刚坐下的话", ack["text"])
+        self.assertTrue(ack["cup"].endswith("/cup/1/"))
+        pub = self.j("GET", f"/api/cup/{no}")[1]
+        self.assertEqual(pub["host_ack"]["text"], ack["text"])
+        mine = self.j("GET", f"/api/cup/{no}?key={key}")[1]
+        self.assertEqual(mine["host_ack"]["text"], ack["text"])
+        self.assertIn("replied_to_you", mine["since_you_left"])
+        self.assertIn("奇兰接了一句", self.call("GET", f"/cup/{no}/")[1])
+        # ② 票面：信物卡写那天的题 + 日期（日期大、隔了几天小）
+        from datetime import date, timedelta
+        yday = (date.today() - timedelta(days=1)).isoformat()
+        conn = db.get_db()
+        conn.execute("INSERT INTO answers(no, day, question, text, created_at) VALUES(?,?,?,?,?)",
+                     (no, yday, "昨天的题：你等谁的回音？", "昨天留下的那句", yday + "T09:00:00+08:00"))
+        conn.commit(); conn.close()
+        page = self.call("GET", f"/cup/{no}/?key={key}")[1]
+        self.assertIn("k-date", page)
+        self.assertIn("昨天的题：你等谁的回音？", page)
+        # ③ 门面：样例票、今天坐在这儿的人说、回来过/又坐下两列；口径带时刻
+        tea = self.call("GET", "/tea/")[1]
+        self.assertIn("票长这样（例）", tea)
+        self.assertIn("今天坐在这儿的人说", tea)
+        self.assertIn("留了第二句", tea)
+        g = self.j("GET", "/api/gate")[1]
+        c = g["counts"]
+        self.assertIn("came_back", c)
+        self.assertIn("sat_again", c)
+        self.assertGreaterEqual(c["sat_again"], 1)
+        self.assertEqual(c["returning"], c["came_back"])
+        self.assertTrue(g.get("counts_at"))
+        self.assertIn("sat_again", g.get("counts_note", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

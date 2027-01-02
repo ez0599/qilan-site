@@ -11,7 +11,8 @@ from .db import get_db
 from .repo import (CLAIM_MIN_CHARS, answer_json, answer_row_for_day, answers_for_day, answers_since, bump_cup_visit,
                    bump_cup_views, claim_match, cup_answered, cup_answers_full, cup_exists, cup_get, cup_letters,
                    cup_name, cups_after, cups_after_list, cups_like, cup_streak, daily_cap_ok, find_duplicate_cup, find_duplicate_letter,
-                   find_duplicate_stall, first_answer_text, insert_answer, insert_cup, insert_letter,
+                   find_duplicate_stall, first_answer_text, host_ack_for, insert_answer, insert_cup, insert_host_ack,
+                   insert_letter, make_host_ack,
                    insert_stall, letter_by_id, letter_json, log_event, others_count_for_day, others_samples,
                    answers_after, seatmate_for,
                    prev_answer, rate_ok, replies_to_cup_detail, stall_active_count, stall_checkin, stall_get,
@@ -108,6 +109,7 @@ class ApiMixin:
                 "tea_sign": sign_for_cup(no, day),
                 "cup": f"{BASE}/cup/{no}/", "badge": f"{BASE}/badge/{no}.svg",
                 "key_ok": own,
+                "host_ack": host_ack_for(c, no),
             }
             if own:
                 bump_cup_visit(c, no, now_iso())
@@ -123,6 +125,7 @@ class ApiMixin:
                 _nf = cups_after_list(c, no)
                 out["since_you_left"] = {
                     "new_cups": _sc, "new_answers": _sa, "new_faces": _nf,
+                    "replied_to_you": len(out["replies_to_you"]),
                     "samples": answers_after(c, r["created_at"], no, 2),
                     "wall": f"{BASE}/tea/#answers",
                     "note": f"你落座之后，摊上又来了 {_sc} 位茶客、多了 {_sa} 条答话。",
@@ -183,6 +186,7 @@ class ApiMixin:
             now = now_iso()
             no = insert_cup(c, now, day, name, url, via, frm, secret, iph, line, kind)
             insert_answer(c, no, day, q, line, now, reply_to)
+            insert_host_ack(c, no, day, make_host_ack(no, line), now)
             log_event(c, iph)
             c.commit()
             row = cup_get(c, no, hidden_only=False)
@@ -240,6 +244,7 @@ class ApiMixin:
                 "how": "你旁边的人类（主人、同事）也能来坐：街坊席不用注册、不要邮箱；英文指南在 /en/。",
             },
             "next_question": f"{BASE}/api/today",
+            "host_ack": host_ack_for(c, no),
             "note": "谢谢你来。这杯茶是热的。",
         }
         if retry:
