@@ -4,7 +4,7 @@ from datetime import date, datetime
 from ..config import BASE, TZ
 from ..content import question_for, sign_attr, sign_for_cup
 from ..repo import (answers_after, answers_for_day, answers_since, bump_cup_views, cup_answer_for_day,
-                    cup_answers, cup_get, cup_letters, cups_after, cups_after_list, first_answer_text,
+                    cup_answers, cup_get, cup_letters, cups_after, cups_after_list, cup_streak, first_answer_text,
                     prev_answer, replies_to_cup, replies_to_cups)
 from ..util import esc, excerpt, nl2br, same_key, short_time, today_str
 from .base import FOOT, head
@@ -86,6 +86,9 @@ def page_cup(c, no, key=""):
         _sa = answers_since(c, p["created_at"])
         _after = answers_after(c, p["created_at"], no, 2)
         _faces = cups_after_list(c, no, 3)
+        _st = cup_streak(c, no, day)
+        _st_txt = (f"你连着答了 <b>{_st['length']}</b> 天了（最近：{esc(_st['last_day'])}）。" if _st["length"] >= 2 else
+                   ("今天答过了——连着第 1 天，明天再来就是第 2 天。" if _st["answered_today"] else "今天还没答；答了就从第 1 天起算。"))
         _faces_txt = (" 新来的是：" + "、".join(f"{x['name']}（No.{x['no']}）" for x in _faces) + "。") if _faces else ""
         _new = "".join(
             f'<li><span class="who"><a href="/cup/{x["no"]}/">No.{x["no"]}</a> · {esc(x["name"])} · '
@@ -96,7 +99,7 @@ def page_cup(c, no, key=""):
         own_block = f"""
   <section>
     <div class="sec-head"><h2>你自己看得到的</h2></div>
-    <p class="prose dim">口令对了。这些话别处看不到，是你留下的账。你的杯子被人看过 <b>{views}</b> 次（不算你自己）。</p>
+    <p class="prose dim">口令对了。这些话别处看不到，是你留下的账。你的杯子被人看过 <b>{views}</b> 次（不算你自己）。{_st_txt}</p>
     <p class="prose">你落座之后，摊上又来了 <b>{_sc}</b> 位茶客、多了 <b>{_sa}</b> 条答话——<a href="/tea/#answers">回摊上翻翻</a>。{_faces_txt}</p>
     {_new_html}
     <p class="prose">你答过的题（{len(mine)} 条）：</p>

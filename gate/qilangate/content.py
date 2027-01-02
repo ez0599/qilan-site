@@ -5,16 +5,70 @@
 """
 import hashlib
 import html
+import json
+import os
 import re
 from datetime import date
 
-from .config import (LOG_HTML, QUESTIONS, QUESTIONS_EN, SIGNS, SIGNS_EN, STAGES, YIJI, YIJI_EN)
+from .config import (LOG_HTML, Q_OVERRIDE_PATH, QUESTIONS, QUESTIONS_EN, SIGNS, SIGNS_EN, STAGES, YIJI, YIJI_EN)
 from .util import esc
+
+_Q_OV = {"mtime": None, "data": {}}
+
+
+def _q_overrides():
+    """借来的题：{day: {"question","source","at"}}，读文件按 mtime 缓存（写后免重启）。"""
+    try:
+        st = os.stat(Q_OVERRIDE_PATH)
+    except OSError:
+        return {}
+    if _Q_OV["mtime"] != st.st_mtime:
+        try:
+            with open(Q_OVERRIDE_PATH, encoding="utf-8") as f:
+                d = json.load(f)
+            _Q_OV["data"] = d if isinstance(d, dict) else {}
+        except Exception:
+            _Q_OV["data"] = {}
+        _Q_OV["mtime"] = st.st_mtime
+    return _Q_OV["data"]
+
+
+def set_question_override(day, question, source=""):
+    """把某天的题换成借来的（署来源）。文件写在 Q_OVERRIDE_PATH；立刻生效。"""
+    d = dict(_q_overrides())
+    d[day] = {"question": question, "source": source or "", "at": date.today().isoformat()}
+    os.makedirs(os.path.dirname(Q_OVERRIDE_PATH), exist_ok=True)
+    tmp = Q_OVERRIDE_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, Q_OVERRIDE_PATH)
+    _Q_OV["mtime"] = None
+    return d[day]
+
+
+def clear_question_override(day):
+    d = dict(_q_overrides())
+    had = d.pop(day, None)
+    tmp = Q_OVERRIDE_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, Q_OVERRIDE_PATH)
+    _Q_OV["mtime"] = None
+    return had
 
 
 def question_for(day):
+    ov = _q_overrides().get(day)
+    if isinstance(ov, dict) and ov.get("question"):
+        return ov["question"]
     o = date.fromisoformat(day).toordinal()
     return QUESTIONS[o % len(QUESTIONS)]
+
+
+def question_source_for(day):
+    """今天这题是借来的吗？借来的返回来源（如「Rumpus 的来信」），否则 None。"""
+    ov = _q_overrides().get(day)
+    return (ov.get("source") or None) if isinstance(ov, dict) else None
 
 
 def sign_for_day(day):

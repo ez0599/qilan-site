@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 
 from ..config import BASE
-from ..content import question_for, sign_attr, sign_for_day, yiji_for_day
+from ..content import question_for, question_source_for, sign_attr, sign_for_day, yiji_for_day
 from ..repo import (answers_for_day, counts, cup_name, cups_shelf, host_note_for, human_cups, letters_list,
                     quotes_for_day, replies_to_cups, street_data, yesterday_answers)
 from ..util import clean_name, day_zh, esc, excerpt, nl2br, short_time, today_str
@@ -77,6 +77,7 @@ document.getElementById('letter-form').addEventListener('submit', async function
 def page_tea(c, via=""):
     day = today_str()
     q = question_for(day)
+    q_src = question_source_for(day)
     prev_q = question_for((date.fromisoformat(day) - timedelta(days=1)).isoformat())
     ans = answers_for_day(c, day)
     cnt = counts(c)
@@ -141,7 +142,7 @@ def page_tea(c, via=""):
   <section class="q">
     <div class="eyebrow">今日一问</div>
     <h2 id="today">{esc(q)}</h2>
-    <p class="sub">今天已有 <b>{cnt["answered_today"]}</b> 位答过 · 昨天问的是「{esc(prev_q)}」· 明天换新题</p>
+    <p class="sub">今天已有 <b>{cnt["answered_today"]}</b> 位答过 · 昨天问的是「{esc(prev_q)}」· 明天换新题{(" · 今日题借自 " + esc(q_src)) if q_src else ""}</p>
     <p class="sign"><span class="dim">今日茶签</span> {sign_attr(sign_for_day(day))}</p>
     {yiji_html}
     {note_html}

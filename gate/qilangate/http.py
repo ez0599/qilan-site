@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .badge import badge_svg
 from .config import ADMIN_KEY, DOORS, PORT, HOST, STYLE_PATH, TZ
-from .content import (question_for, question_for_en, sign_for_day, sign_for_day_en, yiji_for_day,
+from .content import (question_for, question_for_en, question_source_for, sign_for_day, sign_for_day_en, yiji_for_day,
                       yiji_for_day_en)
 from .db import get_db
 from .http_admin import AdminMixin
@@ -109,6 +109,7 @@ class Handler(ApiMixin, AdminMixin, FeedsMixin, BaseHTTPRequestHandler):
                 day = today_str()
                 with get_db() as c:
                     return self.j(200, {"date": day, "question": question_for(day),
+                                        "question_source": question_source_for(day),
                                         "answers": [answer_json(a) for a in answers_for_day(c, day)],
                                         "yesterday_question": question_for((date.fromisoformat(day) - timedelta(days=1)).isoformat()),
                                         "host_note": host_note_for(c, day),
@@ -218,6 +219,8 @@ class Handler(ApiMixin, AdminMixin, FeedsMixin, BaseHTTPRequestHandler):
                     return self.admin_note()
                 if p == "/api/admin/quote":
                     return self.admin_quote()
+                if p == "/api/admin/question":
+                    return self.admin_question()
             return self.err(404, "没有这个门")
         except BadRequest as e:
             return self.err(400, str(e))

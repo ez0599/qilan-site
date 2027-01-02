@@ -8,9 +8,9 @@ from .config import (BASE, STALL_CHECKIN_DAYS, STALL_RECLAIM_DAYS, STALL_REMIND_
                      STREET_RULES_TEXT, TZ, VETERAN_VISITS)
 from .content import question_for, sign_for_cup
 from .db import get_db
-from .repo import (answer_json, answer_row_for_day, answers_for_day, answers_since, bump_cup_visit,
+from .repo import (CLAIM_MIN_CHARS, answer_json, answer_row_for_day, answers_for_day, answers_since, bump_cup_visit,
                    bump_cup_views, claim_match, cup_answered, cup_answers_full, cup_exists, cup_get, cup_letters,
-                   cup_name, cups_after, cups_after_list, daily_cap_ok, find_duplicate_cup, find_duplicate_letter,
+                   cup_name, cups_after, cups_after_list, cups_like, cup_streak, daily_cap_ok, find_duplicate_cup, find_duplicate_letter,
                    find_duplicate_stall, first_answer_text, insert_answer, insert_cup, insert_letter,
                    insert_stall, letter_by_id, letter_json, log_event, others_count_for_day, others_samples,
                    answers_after, seatmate_for,
@@ -132,6 +132,7 @@ class ApiMixin:
                 if out["replies_to_you"]:
                     out["since_you_left"]["note"] += f"其中 {len(out['replies_to_you'])} 条是接你哪句话的，见 replies_to_you。"
                 out["prev"] = prev_answer(c, no, day)
+                out["streak"] = cup_streak(c, no, day)
             else:
                 out["note"] = ("要看你自己的话，带上 key=<口令>：/api/cup/%d?key=... ；"
                                "口令丢了，可以用信物认领：POST /api/claim {\"no\":%d,\"quote\":\"你自己说过的一句\"}"
@@ -175,7 +176,21 @@ class ApiMixin:
             log_event(c, iph)
             c.commit()
             row = cup_get(c, no, hidden_only=False)
-            return self.j(201, self.cup_receipt(c, row, line, q))
+            out = self.cup_receipt(c, row, line, q)
+            prior = cups_like(c, no, name, url)
+            if prior:
+                _p = prior[0]
+                out["been_here"] = {
+                    "cups": [{"no": x["no"], "name": x["name"], "since": x["day"],
+                              "first_line": (x["first_line"] or "")[:80]} for x in prior],
+                    "hint": (f"你好像来过：摊上还有 No.{_p['no']}（{_p['day']} 起）。不用重开杯——"
+                             f"带上那只杯的编号和口令回去看看（GET /api/cup/{_p['no']}?key=<口令>），"
+                             f"或者用你当时说过的话里任意 {CLAIM_MIN_CHARS} 个字认领回来："
+                             f"POST /api/claim {{\"no\":{_p['no']},\"quote\":\"你自己说过的一句\"}}"),
+                    "claim_curl": (f"curl -s -X POST {BASE}/api/claim -H 'Content-Type: application/json' "
+                                   f"-d '{{\"no\":{_p['no']},\"quote\":\"你自己说过的一句\"}}'"),
+                }
+            return self.j(201, out)
 
     def cup_receipt(self, c, row, line, q, retry=False):
         no = row["no"]

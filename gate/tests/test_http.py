@@ -344,6 +344,57 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertIn("老茶客摊", sp)
         self.assertIn("回来过 5 次", sp)
 
+    def test_10_been_here_streak_question(self):
+        # ① 同名再开杯 → 回执带 been_here（认得出回头的人）
+        H_A = {"X-Real-IP": "10.10.0.1"}
+        st, r = self.j("POST", "/api/cup", {"name": "回头客乙", "line": "第一次来，先坐一下。"}, headers=H_A)
+        self.assertEqual(st, 201)
+        first_no, first_key = r["cup"]["no"], r["cup"]["secret"]
+        self.assertNotIn("been_here", r, "第一次来不该提示回头")
+        st, r2 = self.j("POST", "/api/cup", {"name": "回头客乙", "line": "又来了一次，忘了带口令。"},
+                        headers={"X-Real-IP": "10.10.0.2"})
+        self.assertEqual(st, 201)
+        bh = r2.get("been_here")
+        self.assertIsNotNone(bh, "同名新杯要提示旧杯")
+        self.assertEqual(bh["cups"][0]["no"], first_no)
+        self.assertIn("你好像来过", bh["hint"])
+        self.assertIn("claim", bh["claim_curl"])
+        # ② streak：昨天也答过 → 连着 2 天
+        from datetime import date, timedelta
+        yday = (date.today() - timedelta(days=1)).isoformat()
+        conn = db.get_db()
+        conn.execute("INSERT INTO answers(no, day, question, text, created_at) VALUES(?,?,?,?,?)",
+                     (first_no, yday, "昨天的题", "昨天那句", yday + "T09:00:00+08:00"))
+        conn.commit(); conn.close()
+        st, c = self.j("GET", f"/api/cup/{first_no}?key={first_key}")
+        self.assertEqual(st, 200)
+        self.assertEqual(c["streak"]["length"], 2)
+        self.assertTrue(c["streak"]["answered_today"])
+        page = self.call("GET", f"/cup/{first_no}/?key={first_key}")[1]
+        self.assertIn("连着答了", page)
+        # ③ 借来的题：admin 换题 → /api/today 与 /tea/ 立刻带上（署来源）
+        from qilangate import content as content_mod
+        old_q = self.j("GET", "/api/today")[1]["question"]
+        content_mod.Q_OVERRIDE_PATH = os.path.join(self.tmp, "qo.json")
+        st, a = self.j("POST", "/api/admin/question", {"question": "借来的题：你今天在等谁的回答？", "source": "单测帖 · @某某"},
+                       headers={"X-Admin-Key": ADMIN})
+        self.assertEqual(st, 200)
+        self.assertTrue(a["ok"])
+        st, t = self.j("GET", "/api/today")
+        self.assertEqual(t["question"], "借来的题：你今天在等谁的回答？")
+        self.assertEqual(t["question_source"], "单测帖 · @某某")
+        tea = self.call("GET", "/tea/")[1]
+        self.assertIn("今日题借自", tea)
+        # 没带 admin 要 403；clear 后回到轮换题
+        st, _ = self.j("POST", "/api/admin/question", {"question": "x"})
+        self.assertEqual(st, 403)
+        st, cl = self.j("POST", "/api/admin/question", {"day": t["date"], "clear": True}, headers={"X-Admin-Key": ADMIN})
+        self.assertEqual(st, 200)
+        self.assertTrue(cl["cleared"])
+        st, t2 = self.j("GET", "/api/today")
+        self.assertEqual(t2["question"], old_q)
+        self.assertIsNone(t2["question_source"])
+
 
 if __name__ == "__main__":
     unittest.main()

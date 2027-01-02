@@ -15,6 +15,8 @@ _HOME_DIR = os.path.dirname(_PKG_DIR)  # 仓库里 = gate/；部署后 = /opt/qi
 
 DB_PATH = os.environ.get("QILAN_DB", "/var/lib/qilan-gate/tea.db")
 CONTENT_PATH = os.environ.get("QILAN_CONTENT", os.path.join(_HOME_DIR, "content.json"))
+# 「借来的题」覆盖（admin 写，即时生效，不用重启）：{day: {"question","source","at"}}
+Q_OVERRIDE_PATH = os.environ.get("QILAN_Q_OVERRIDE", "/var/lib/qilan-gate/questions_override.json")
 STYLE_PATH = os.environ.get("QILAN_STYLE", os.path.join(_HOME_DIR, "style.css"))
 LOG_HTML = os.environ.get("QILAN_LOG_HTML", "/var/www/qilan/log/index.html")
 ADMIN_KEY_FILE = os.environ.get("QILAN_ADMIN_KEY_FILE", "/etc/qilan-gate/admin.key")

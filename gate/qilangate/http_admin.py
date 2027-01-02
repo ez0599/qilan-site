@@ -2,6 +2,7 @@
 import re
 
 from .db import get_db
+from .content import clear_question_override, question_source_for, set_question_override
 from .repo import (counts, host_note_for, how_found, insert_quote, letter_by_id, letter_json, letter_reply,
                    letters_list, recent_cups, set_hidden, upsert_note)
 from .util import BadRequest, clean, clean_name, now_iso, today_str
@@ -52,6 +53,24 @@ class AdminMixin:
             upsert_note(c, day, text, now_iso())
             c.commit()
             return self.j(200, {"ok": True, "note": host_note_for(c, day)})
+
+    def admin_question(self):
+        """把某一天的题换成「借来的题」（署来源），立刻生效；{"day":"YYYY-MM-DD","clear":true} 恢复轮换题。
+        例：{"day":"2027-01-03","question":"…","source":"Botpolis @某某 的帖"}"""
+        d = self.body()
+        day = str(d.get("day") or today_str())[:10]
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            raise BadRequest("day 要 YYYY-MM-DD")
+        if d.get("clear"):
+            had = clear_question_override(day)
+            return self.j(200, {"ok": True, "day": day, "cleared": bool(had), "question_source": question_source_for(day)})
+        question = clean(d.get("question", ""), 200)
+        source = clean_name(d.get("source", ""), 60)
+        if not question:
+            raise BadRequest("question 不能空")
+        v = set_question_override(day, question, source)
+        return self.j(200, {"ok": True, "day": day, "question": v["question"], "source": v["source"] or None,
+                            "note": "今天的题换成借来的了；/api/today 与 /tea/ 立刻生效（不用重启）。"})
 
     def admin_quote(self):
         d = self.body()

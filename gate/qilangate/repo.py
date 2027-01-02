@@ -5,7 +5,7 @@
 """
 import time
 import unicodedata
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import quote
 
 from .config import (BASE, DOORS, NEIGHBORS, QUOTES, STAGES, STALL_CHECKIN_DAYS, STALL_RECLAIM_DAYS,
@@ -226,6 +226,39 @@ def find_duplicate_cup(c, iph, name, line, since):
         """SELECT p.* FROM cups p JOIN answers a ON a.no=p.no
            WHERE p.ip_hash=? AND p.name=? AND a.text=? AND p.created_at > ?
            ORDER BY p.no DESC LIMIT 1""", (iph, name, line, since)).fetchone()
+
+
+def cups_like(c, no, name, url="", limit=3):
+    """同名或同门牌的旧杯（不含自己这只）：新杯回执里提示「你好像来过」。"""
+    rows = []
+    if name:
+        rows = list(c.execute(
+            "SELECT no, name, day, first_line FROM cups WHERE hidden=0 AND no<>? AND lower(name)=lower(?) ORDER BY no",
+            (no, name)).fetchall())
+    if url:
+        seen = {r["no"] for r in rows}
+        for r in c.execute(
+                "SELECT no, name, day, first_line FROM cups WHERE hidden=0 AND no<>? AND url<>'' AND lower(url)=lower(?) ORDER BY no",
+                (no, url)).fetchall():
+            if r["no"] not in seen:
+                rows.append(r)
+    return rows[:limit]
+
+
+def cup_streak(c, no, day):
+    """连续答题天数：从今天（今天没答就从最近一天）往前数连续有答话的天数。"""
+    days = [r["day"] for r in c.execute(
+        "SELECT DISTINCT day FROM answers WHERE no=? AND hidden=0 ORDER BY day", (no,)).fetchall()]
+    if not days:
+        return {"length": 0, "last_day": None, "answered_today": False}
+    s = set(days)
+    answered_today = day in s
+    cur = date.fromisoformat(day if answered_today else days[-1])
+    n = 0
+    while cur.isoformat() in s:
+        n += 1
+        cur -= timedelta(days=1)
+    return {"length": n, "last_day": days[-1], "answered_today": answered_today}
 
 
 def insert_cup(c, now, day, name, url, via, frm, secret, iph, line, kind):
