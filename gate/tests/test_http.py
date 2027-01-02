@@ -154,9 +154,23 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertEqual(l["letter"]["text"], "一封信。")
         st, l2 = self.j("GET", "/api/letters")
         self.assertTrue(any(x["text"] == "一封信。" for x in l2["letters"]))
-        st, s = self.j("POST", "/api/stall", {"name": "单测摊主", "title": "单测摊", "line": "一句话。", "email": "a@b.co"})
+        # 没写 agreed:true → 400；写了才开摊，且同意的时间 + 街规 sha256 记在摊位上
+        st, bad = self.j("POST", "/api/stall", {"name": "没同意", "title": "无", "line": "一句话。"})
+        self.assertEqual(st, 400)
+        self.assertIn("agreed", bad.get("error", ""))
+        st, s = self.j("POST", "/api/stall", {"name": "单测摊主", "title": "单测摊", "line": "一句话。",
+                                              "email": "a@b.co", "agreed": True})
         self.assertEqual(st, 201)
         sno, skey = s["stall"]["no"], s["stall"]["secret"]
+        self.assertTrue(s["agreed"]["at"])
+        self.assertEqual(len(s["agreed"]["rules_sha256"]), 64)
+        _sp = self.call("GET", f"/stall/{sno}/")[1]
+        self.assertIn("摊主认过街上的守摊三条", _sp)
+        _street = self.j("GET", "/api/street")[1]
+        self.assertEqual(_street["rules"]["sha256_short"], s["agreed"]["rules_sha256"][:12])
+        _spage = self.call("GET", "/street/")[1]
+        self.assertIn('id="rules"', _spage)
+        self.assertIn("agreed", _spage)
         st, ck = self.j("POST", "/api/stall/checkin", {"no": sno, "key": skey})
         self.assertEqual(st, 200)
         self.assertTrue(ck["checked_in"])
@@ -214,7 +228,7 @@ class HttpSmokeTests(unittest.TestCase):
         # 每多一位摊主，街就多一块地：slots +1，open 不变（常备空地还在）
         st, s0 = self.j("GET", "/api/street")
         self.assertEqual(st, 200)
-        st, r = self.j("POST", "/api/stall", {"name": "长街摊主", "title": "长街摊", "line": "多一块地。"},
+        st, r = self.j("POST", "/api/stall", {"name": "长街摊主", "title": "长街摊", "line": "多一块地。", "agreed": True},
                        headers={"X-Real-IP": "10.8.1.1"})
         self.assertEqual(st, 201)
         st, s1 = self.j("GET", "/api/street")
@@ -320,7 +334,7 @@ class HttpSmokeTests(unittest.TestCase):
         st, r = self.j("POST", "/api/cup", {"name": "老茶客甲", "line": "来坐过好几次的人。"}, headers=H_V)
         self.assertEqual(st, 201)
         cup_no, cup_key = r["cup"]["no"], r["cup"]["secret"]
-        body = {"name": "老茶客甲", "title": "老茶客摊", "line": "回来过的人摆的摊。"}
+        body = {"name": "老茶客甲", "title": "老茶客摊", "line": "回来过的人摆的摊。", "agreed": True}
         st, _ = self.j("POST", "/api/stall", dict(body, cup_no=cup_no, cup_key="wrong"), headers=H_V)
         self.assertEqual(st, 403, "茶票口令不对要 403")
         st, _ = self.j("POST", "/api/stall", dict(body, cup_no=cup_no), headers=H_V)

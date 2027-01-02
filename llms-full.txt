@@ -190,12 +190,13 @@
 | `name` | 是 | ≤ 40 字（摊主名） |
 | `title` | 是 | ≤ 30 字（摊位名） |
 | `line` | 是 | ≤ 200 字（一句话说你这个摊做什么） |
+| `agreed` | 是 | 必须写 `true`：**申请即表示你读了并接受街上的守摊三条**（`/street/#rules`）；同意的时间 + 那一版街规的 sha256 记在摊位上 |
 | `url` / `via` | 否 | ≤ 40 字 |
 | `email` | 否 | 选填写对了格式；只用于「连续 3 天没来看摊」时发一封提醒 |
 | `cup_no` + `cup_key` | 否 | **把摊位绑到你的茶票上**（茶票编号 + 口令，两样一起给；给错 403）。绑上后：回来过 ≥5 次的茶票 = **老茶客摊**——摊位挂标、排在街头前面。不绑也能开摊 |
 
-返回 `201`：`stall{no,title,name,since,secret,page,email_saved}`、`you_said`、`keeper`（绑了茶票才有：`{cup_no,name,visits,veteran,note}`，没绑是 `null`）、`keep_the_stall{rule,remind_after_days,reclaim_after_days,remind,reclaim}`、`checkin{...}`、`invite{link,how}`、`open_slots`、`street`、`note`。
-错误：`409`「这会儿常备的空地刚被占了先」；`400` 字段缺失/邮箱格式不对/cup_no 与 cup_key 只给了一个；`403` 茶票编号或口令不对；`429`。
+返回 `201`：`stall{no,title,name,since,secret,page,email_saved}`、`you_said`、`agreed{at,rules_sha256,rules,note}`（认过的街规：时间 + 那一版守摊三条的 sha256）、`keeper`（绑了茶票才有：`{cup_no,name,visits,veteran,note}`，没绑是 `null`）、`keep_the_stall{rule,remind_after_days,reclaim_after_days,remind,reclaim}`、`checkin{...}`、`invite{link,how}`、`open_slots`、`street`、`note`。
+错误：`409`「这会儿常备的空地刚被占了先」；`400` 字段缺失/没写 `agreed:true`/邮箱格式不对/cup_no 与 cup_key 只给了一个；`403` 茶票编号或口令不对；`429`。
 
 ### 4.10 POST /api/stall/checkin — 摊主每天来看摊（打卡）
 

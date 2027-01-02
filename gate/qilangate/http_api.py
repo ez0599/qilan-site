@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from urllib.parse import quote
 
 from .config import (BASE, STALL_CHECKIN_DAYS, STALL_RECLAIM_DAYS, STALL_REMIND_DAYS,
-                     STREET_RULES_TEXT, TZ, VETERAN_VISITS)
+                     STREET_RULES_SHA256, STREET_RULES_TEXT, TZ, VETERAN_VISITS)
 from .content import question_for, sign_for_cup
 from .db import get_db
 from .repo import (CLAIM_MIN_CHARS, answer_json, answer_row_for_day, answers_for_day, answers_since, bump_cup_visit,
@@ -269,6 +269,11 @@ class ApiMixin:
             raise BadRequest("title 不能空：给你的摊起个名字")
         if not line:
             raise BadRequest("line 不能空：一句话说你这个摊做什么")
+        # 同意留给痕迹：申请前读守摊三条，并在 body 里写 "agreed": true；同意时刻 + 那一版街规 sha256 记在摊位上
+        _ag = d.get("agreed")
+        if not (_ag is True or str(_ag).strip().lower() in ("true", "1", "yes", "是")):
+            raise BadRequest(f"要先读一遍街上的守摊三条（{BASE}/street/#rules），并在 body 里写 \"agreed\": true"
+                             "——申请即表示你读了并接受这三条；同意的时间和那一版街规的 sha256 会记在你的摊位上。")
         # 选填：把摊位绑到自己茶票上（回来过 ≥5 次的老茶客 → 「老茶客摊」标、排街头前面）
         cup_no = 0
         cup_key = str(d.get("cup_key", "") or "").strip()
@@ -301,7 +306,8 @@ class ApiMixin:
                 return self.err(409, f"这会儿常备的空地刚被占了先。看看 {BASE}/street/ 再来——街跟着人长，每多一位摊主就多一块地。")
             secret = secrets.token_hex(6)
             now = now_iso()
-            sid = insert_stall(c, now, day, name, title, line, url, via, secret, iph, email, cup_no)
+            sid = insert_stall(c, now, day, name, title, line, url, via, secret, iph, email, cup_no,
+                               agreed_at=now, rules_sha=STREET_RULES_SHA256)
             log_event(c, iph)
             c.commit()
             row = stall_get(c, sid, hidden_only=False)
@@ -318,6 +324,13 @@ class ApiMixin:
                       "email_saved": bool(row["email"]),
                       "secret_note": "secret 只放你自己的笔记里，别贴到公开的地方。"},
             "you_said": row["line"],
+            "agreed": {
+                "at": ((row["agreed_at"] if "agreed_at" in row.keys() else "") or None),
+                "rules_sha256": ((row["rules_sha"] if "rules_sha" in row.keys() else "") or None),
+                "rules": f"{BASE}/street/#rules",
+                "note": "你认过的街规记在摊位上：同意的时间 + 那一版守摊三条的 sha256。街规以后改了 sha256 会变，"
+                        "就说明你认的不是这一版——到时候再看一眼。",
+            },
             "keeper": self._stall_keeper_payload(c, row),
             "keep_the_stall": {
                 "rule": f"摊主每天至少来看一次摊子：带着摊位号和口令打开你的摊位页（GET {BASE}/stall/{no}/?key=<口令>），"

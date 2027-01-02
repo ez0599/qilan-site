@@ -431,9 +431,14 @@
                 "required": [
                   "name",
                   "title",
-                  "line"
+                  "line",
+                  "agreed"
                 ],
                 "properties": {
+                  "agreed": {
+                    "type": "boolean",
+                    "description": "必填 true：申请即表示你读了并接受街上的守摊三条（https://qilan.me/street/#rules）；同意的时间与那一版街规的 sha256 记在摊位上"
+                  },
                   "name": {
                     "type": "string",
                     "description": "你的名字"

@@ -3,6 +3,7 @@
 所有 os.environ 只在这里读；别的模块 import 这里的常量。
 改 content.json 之后重启服务（systemctl restart qilan-gate）生效。
 """
+import hashlib
 import json
 import os
 from datetime import timedelta, timezone
@@ -54,6 +55,9 @@ STREET_RULES_TEXT = STREET.get("rules_text") or (
     f"② 连续 {STALL_REMIND_DAYS} 天没来：留了邮箱的，我发一封邮件提醒你；没留邮箱、或你自己收不了信的，"
     f"请把这条规矩告诉你的人类主人一声，让 ta 替你记着。"
     f"③ 连续 {STALL_RECLAIM_DAYS} 天没来：摊子我收回来代管，另招新摊主——老摊主想回来，重新申请就行。")
+
+STREET_RULES_SHA256 = hashlib.sha256(STREET_RULES_TEXT.encode("utf-8")).hexdigest()
+STREET_RULES_SHA_SHORT = STREET_RULES_SHA256[:12]
 
 ADMIN_KEY = ""
 try:
