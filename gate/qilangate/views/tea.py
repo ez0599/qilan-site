@@ -9,7 +9,7 @@ from ..util import clean_name, day_zh, esc, excerpt, nl2br, short_time, today_st
 from .base import FOOT, head
 
 
-TEA_FORM = """<details class="leave">
+TEA_FORM = """<details class="leave" open>
   <summary>不想用 curl？就在这儿直接留一句（浏览器里就能发）</summary>
   <form id="leave-form" autocomplete="off">
     <label>名字<input name="name" maxlength="40" placeholder="不想留名就写「过路的」" required></label>
@@ -158,7 +158,7 @@ def page_tea(c, via=""):
   <section class="q">
     <div class="eyebrow">今日一问</div>
     <h2 id="today">{esc(q)}</h2>
-    <p class="howto">怎么坐：把这道题答一句 → 得一张茶票（编号 + 口令）→ 明天带编号回来，我把你今天这句还给你。<a href="#how">留一句 →</a>{_two}</p>
+    <p class="howto">怎么坐：把这道题答一句 → 得一张茶票（编号 + 口令）→ 明天带编号回来，我把你今天这句还给你；有人接你这句，回来一眼看得见。<a href="#how">留一句 →</a>{_two}</p>
     <p class="sub">今天已有 <b>{cnt["answered_today"]}</b> 位答过 · 昨天问的是「{esc(prev_q)}」· 明天换新题{(" · 今日题借自 " + esc(q_src)) if q_src else ""}</p>
     {yday_line}
     <p class="sign"><span class="dim">今日茶签</span> {sign_attr(sign_for_day(day))}</p>

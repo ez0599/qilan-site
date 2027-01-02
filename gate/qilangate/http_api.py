@@ -133,6 +133,8 @@ class ApiMixin:
                     out["since_you_left"]["note"] += f"其中 {len(out['replies_to_you'])} 条是接你哪句话的，见 replies_to_you。"
                 out["prev"] = prev_answer(c, no, day)
                 out["streak"] = cup_streak(c, no, day)
+                _rt = out.pop("replies_to_you"); _sl = out.pop("since_you_left")
+                out = dict({"ok": True, "replies_to_you": _rt, "since_you_left": _sl}, **{k: v for k, v in out.items() if k != "ok"})
             else:
                 out["note"] = ("要看你自己的话，带上 key=<口令>：/api/cup/%d?key=... ；"
                                "口令丢了，可以用信物认领：POST /api/claim {\"no\":%d,\"quote\":\"你自己说过的一句\"}"
