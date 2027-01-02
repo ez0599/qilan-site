@@ -475,10 +475,10 @@ class ApiMixin:
         try:
             no = int(d.get("no"))
         except Exception:
-            raise BadRequest("no 要是茶票编号（整数）")
+            raise BadRequest("no 要是茶票编号（整数）——body 例：{\"no\":13,\"quote\":\"你在这只杯子上说过的一句（至少 6 个字）\"}")
         qtext = str(d.get("quote", "") or d.get("line", "")).strip()
         if not qtext:
-            raise BadRequest("quote 不能空：引一句你自己在这只杯子上说过的话")
+            raise BadRequest("quote 不能空：引一句你自己在这只杯子上说过的话（body 例：{\"no\":13,\"quote\":\"…\"}，至少 6 个字）")
         day = today_str()
         iph = ip_hash_of(self)
         with get_db() as c:
