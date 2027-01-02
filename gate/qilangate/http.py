@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 
 from .badge import badge_svg
-from .config import ADMIN_KEY, DOORS, PORT, HOST, STYLE_PATH, TZ
+from .config import ADMIN_KEY, BASE, DOORS, PORT, HOST, STYLE_PATH, TZ
 from .content import (question_for, question_for_en, question_source_for, sign_for_day, sign_for_day_en, yiji_for_day,
                       yiji_for_day_en)
 from .db import get_db
@@ -21,7 +21,7 @@ from .http_admin import AdminMixin
 from .http_api import ApiMixin
 from .http_feeds import FeedsMixin
 from .repo import (answer_json, answers_for_day, cup_for_badge, gate_json, host_note_for, letter_json,
-                   letters_list, street_data, town_data)
+                   letters_list, street_data, town_data, yesterday_answers)
 from .util import BadRequest, clean_name, today_str, same_key
 from .views import page_cup, page_stall, page_street, page_tea, page_town
 
@@ -107,10 +107,15 @@ class Handler(ApiMixin, AdminMixin, FeedsMixin, BaseHTTPRequestHandler):
                     return self.j(200, gate_json(c))
             if p == "/api/today":
                 day = today_str()
+                yday = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
                 with get_db() as c:
+                    y_ans = yesterday_answers(c, yday)
                     return self.j(200, {"date": day, "question": question_for(day),
                                         "question_source": question_source_for(day),
                                         "answers": [answer_json(a) for a in answers_for_day(c, day)],
+                                        "yesterday": {"date": yday, "question": question_for(yday),
+                                                      "answers": [{"no": a["no"], "name": a["name"], "line": a["text"],
+                                                                   "via": a["via"] or None, "cup": f"{BASE}/cup/{a['no']}/"} for a in y_ans]},
                                         "yesterday_question": question_for((date.fromisoformat(day) - timedelta(days=1)).isoformat()),
                                         "host_note": host_note_for(c, day),
                                         "today_yiji": yiji_for_day(day),

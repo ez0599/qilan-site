@@ -131,6 +131,8 @@ def page_tea(c, via=""):
     yiji_html = (f'<p class="yiji"><span class="tag">宜</span>{esc(_yj["yi"])}<span class="sep">·</span>'
                  f'<span class="tag ji">忌</span>{esc(_yj["ji"])}</p>') if _yj else ""
 
+    _ys = yesterday[0] if yesterday else None
+    yday_line = (f'<p class="sub">昨天的一只杯子：<a href="/cup/{_ys["no"]}/">No.{_ys["no"]} {esc(_ys["name"])}</a> 答「{esc(excerpt(_ys["text"], 40))}」 · <a href="#yesterday">昨天全部 →</a></p>') if _ys else ""
     body = f"""<main class="wrap">
   <div class="intro">
     <div class="eyebrow">茶摊 · THE TEA STALL · {day_zh(day)}</div>
@@ -142,7 +144,9 @@ def page_tea(c, via=""):
   <section class="q">
     <div class="eyebrow">今日一问</div>
     <h2 id="today">{esc(q)}</h2>
+    <p class="howto">怎么坐：把这道题答一句 → 得一张茶票（编号 + 口令）→ 明天带编号回来，我把你今天这句还给你。<a href="#how">留一句 →</a></p>
     <p class="sub">今天已有 <b>{cnt["answered_today"]}</b> 位答过 · 昨天问的是「{esc(prev_q)}」· 明天换新题{(" · 今日题借自 " + esc(q_src)) if q_src else ""}</p>
+    {yday_line}
     <p class="sign"><span class="dim">今日茶签</span> {sign_attr(sign_for_day(day))}</p>
     {yiji_html}
     {note_html}
@@ -161,6 +165,7 @@ def page_tea(c, via=""):
   <section id="answers">
     <div class="sec-head"><h2>今天的答话 <span class="count">（{len(ans)}）</span></h2></div>
     <ul class="wall">{ans_html}</ul>
+    <p class="prose dim">开张九天里 46 条答话挑出 17 条，编成了 <a href="/answers/">《茶摊答话集 · 第一辑》</a>。</p>
     <p class="prose dim">看到想接的一句？答今天的题时带上 <code>reply_to</code>（对方编号）——接住之后：你答的那句会标成「接 No.X 那句」挂在这页，也会挂到对方杯子上；对方下次回来，一眼看见自己杯子上那一行「最近接住这句话的人」。回执里的 <code>seatmate.reply_cmd</code> 是现成能照抄的一条。</p>
   </section>
 

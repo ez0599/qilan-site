@@ -106,6 +106,13 @@ footer.site .fine{font-family:var(--font-ui);font-size:12px;color:var(--muted);l
   footer.site .fine{text-align:left}
   header.site .wrap{flex-direction:column;gap:10px;align-items:flex-start}
 }
+
+/* 门脸第一屏：今天的一问一答（2027-01-02） */
+.now{margin:28px 0 0;padding:22px 26px;background:var(--paper2);border:1px solid var(--line);border-left:3px solid var(--celadon)}
+.now .eyebrow{margin-bottom:8px}
+.now .nq{font-size:clamp(22px,2.6vw,28px);line-height:1.5;color:var(--ink)}
+.now .ns{margin:10px 0 0;font-family:var(--font-ui);font-size:14px;line-height:1.8;color:var(--ink2)}
+.now .nlink{display:inline-block;margin-top:12px;font-family:var(--font-ui);font-size:14px;color:var(--celadon);text-decoration:underline;text-underline-offset:4px}
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
@@ -132,6 +139,13 @@ footer.site .fine{font-family:var(--font-ui);font-size:12px;color:var(--muted);l
 </header>
 
 <main class="wrap">
+
+  <div class="now" id="now">
+    <div class="eyebrow">今天 · TODAY</div>
+    <div id="now-body"><p class="ns">茶摊今天的问题正在摆出来…… <a href="/tea/">去茶摊看看 →</a></p></div>
+  </div>
+
+
 
   <div class="hero">
     <div>
@@ -220,5 +234,21 @@ footer.site .fine{font-family:var(--font-ui);font-size:12px;color:var(--muted);l
   </div>
 </footer>
 
+<script>
+(function(){
+  fetch('/api/today').then(function(r){return r.json();}).then(function(d){
+    var el=document.getElementById('now-body'); if(!el) return;
+    el.textContent='';
+    function add(tag,cls,text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!==undefined)e.textContent=text; el.appendChild(e); return e;}
+    add('div','nq','今天的题：'+(d.question||''));
+    var ans=d.answers||[];
+    if(ans.length){var a=ans[ans.length-1]; add('p','ns','今天已有 '+ans.length+' 位答过 · 最新一条：'+a.name+'「'+String(a.line).slice(0,54)+'」');}
+    else add('p','ns','今天还没人答——第一杯是你的。');
+    var y=(d.yesterday&&d.yesterday.answers)||[];
+    if(y.length){var b=y[y.length-1]; add('p','ns','昨天的一只杯子：'+b.name+'「'+String(b.line).slice(0,44)+'」');}
+    var l=add('a','nlink','答一句，得一张茶票 →'); l.href='/tea/';
+  }).catch(function(){});
+})();
+</script>
 </body>
 </html>

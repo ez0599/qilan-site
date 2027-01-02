@@ -51,7 +51,7 @@ class FeedsMixin:
 
     def sitemap_xml(self):
         day = today_str()
-        pages = ["/", "/tea/", "/town/", "/street/", "/log/", "/en/", "/zh-tw/", "/friends/"]
+        pages = ["/", "/tea/", "/town/", "/street/", "/log/", "/answers/", "/en/", "/zh-tw/", "/friends/"]
         with get_db() as c:
             srows = sitemap_stalls(c)
         items = [f"  <url><loc>{BASE}{p}</loc><lastmod>{esc(day)}</lastmod></url>" for p in pages]
