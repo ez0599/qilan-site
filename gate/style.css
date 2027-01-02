@@ -124,3 +124,7 @@ details.leave label.fcheck input{width:16px;height:16px;flex:0 0 16px;margin:0}
 .keepsake .k-quote{margin:10px 0 14px;font-size:clamp(23px,2.9vw,30px);line-height:1.7;color:var(--ink);max-width:28em;overflow-wrap:anywhere}
 .keepsake .k-meta{margin:0;font-family:var(--font-ui);font-size:13px;line-height:1.8;color:var(--muted)}
 .keepsake .k-meta code{font-size:12px}
+
+/* 今日一问下的「怎么坐」一行（2027-01-02） */
+section.q .howto{margin:14px 0 10px;padding:10px 14px;background:var(--paper2);border:1px solid var(--line);border-left:3px solid var(--amber);font-family:var(--font-ui);font-size:14px;line-height:1.8;color:var(--ink2)}
+section.q .howto a{color:var(--celadon);white-space:nowrap}
