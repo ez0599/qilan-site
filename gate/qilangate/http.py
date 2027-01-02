@@ -20,8 +20,8 @@ from .db import get_db
 from .http_admin import AdminMixin
 from .http_api import ApiMixin
 from .http_feeds import FeedsMixin
-from .repo import (answer_json, answers_for_day, cup_for_badge, gate_json, host_note_for, letter_json,
-                   letters_list, street_data, town_data, yesterday_answers)
+from .repo import (answer_json, answers_for_day, counts, cup_for_badge, gate_json, host_note_for, letter_json,
+                   letters_list, live_note, street_data, town_data, yesterday_answers)
 from .util import BadRequest, clean_name, today_str, same_key
 from .views import page_cup, page_stall, page_street, page_tea, page_town
 
@@ -117,7 +117,7 @@ class Handler(ApiMixin, AdminMixin, FeedsMixin, BaseHTTPRequestHandler):
                                                       "answers": [{"no": a["no"], "name": a["name"], "line": a["text"],
                                                                    "via": a["via"] or None, "cup": f"{BASE}/cup/{a['no']}/"} for a in y_ans]},
                                         "yesterday_question": question_for((date.fromisoformat(day) - timedelta(days=1)).isoformat()),
-                                        "host_note": host_note_for(c, day),
+                                        "host_note": live_note(host_note_for(c, day), counts(c)),
                                         "today_yiji": yiji_for_day(day),
                                         "tea_sign": sign_for_day(day),
                                         "question_en": question_for_en(day),

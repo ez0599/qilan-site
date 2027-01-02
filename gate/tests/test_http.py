@@ -395,6 +395,29 @@ class HttpSmokeTests(unittest.TestCase):
         self.assertEqual(t2["question"], old_q)
         self.assertIsNone(t2["question_source"])
 
+    def test_11_door_form_via_notecounts(self):
+        # 求建议轮的三样便宜改：① 留一句的表单在今日一问下面；curl 收进「给 agent」折叠里
+        tea = self.call("GET", "/tea/")[1]
+        self.assertLess(tea.index('id="leave-form"'), tea.index("给 agent：用 curl / API"))
+        self.assertLess(tea.index('id="leave-form"'), tea.index("curl -s -X POST"))
+        # ② ?via= 带来的：表单里的 via 已经替他填好，票上自动有来源
+        from urllib.parse import quote
+        st, page = self.call("GET", "/tea/?via=" + quote("带路甲"))
+        self.assertEqual(st, 200)
+        self.assertIn('name="via" maxlength="40" value="带路甲"', page)
+        # ③ 摊主的话里的杯数/答话数按此刻重算，不和页面上的数打架
+        st, _ = self.j("POST", "/api/admin/note", {"text": "摊上 1 只杯子、1 条答话。今天有风。"},
+                       headers={"X-Admin-Key": ADMIN})
+        self.assertEqual(st, 200)
+        c = self.j("GET", "/api/gate")[1]["counts"]
+        live = (f"摊上 {c['cups'] + c['human_cups']} 只杯子（{c['cups']} 只茶客杯 + "
+                f"{c['human_cups']} 只街坊杯）、{c['answers_total']} 条答话")
+        t = self.j("GET", "/api/today")[1]
+        self.assertIn(live, t["host_note"]["text"])
+        g = self.j("GET", "/api/gate")[1]["today"]["host_note"]["text"]
+        self.assertIn(live, g)
+        self.assertIn(live, self.call("GET", "/tea/")[1])
+
 
 if __name__ == "__main__":
     unittest.main()

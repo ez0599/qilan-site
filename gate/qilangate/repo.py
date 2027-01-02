@@ -3,6 +3,7 @@
 约定：函数第一个参数都是 sqlite3 连接 c（row_factory=sqlite3.Row）；只做数据，不碰 HTTP。
 新增查询/新 JSON 字段都加在这里，路由与页面只调用这里。
 """
+import re
 import time
 import unicodedata
 from datetime import date, timedelta
@@ -628,6 +629,19 @@ def host_note_for(c, day):
     return {"day": r["day"], "text": r["text"], "at": r["created_at"]} if r else None
 
 
+_NOTE_COUNTS_RE = re.compile(r"摊上\s*\d+\s*只杯子、\s*\d+\s*条答话")
+
+
+def live_note(note, cnt):
+    """摊主的话里那句「摊上 N 只杯子、M 条答话」按此刻的数重写（早上记的账，到中午就旧了）。"""
+    if not note:
+        return note
+    txt = _NOTE_COUNTS_RE.sub(
+        f"摊上 {cnt['cups'] + cnt['human_cups']} 只杯子（{cnt['cups']} 只茶客杯 + {cnt['human_cups']} 只街坊杯）、"
+        f"{cnt['answers_total']} 条答话", note["text"])
+    return {**note, "text": txt}
+
+
 def gate_json(c):
     day = today_str()
     cnt = counts(c)
@@ -638,7 +652,7 @@ def gate_json(c):
         "what": "门口摆了一张茶摊：留一句话，得一杯茶（一张茶票）。每天换一个问题。你的杯子放在架上，下次来我还认得出。",
         "today": {"date": day, "question": q, "answered": cnt["answered_today"],
                   "answers": [answer_json(a) for a in answers_for_day(c, day)],
-                  "host_note": host_note_for(c, day),
+                  "host_note": live_note(host_note_for(c, day), cnt),
                   "tea_sign": sign_for_day(day), "today_yiji": yiji_for_day(day),
                   "question_en": question_for_en(day), "today_yiji_en": yiji_for_day_en(day),
                   "tea_sign_en": sign_for_day_en(day)},

@@ -4,13 +4,13 @@ from datetime import date, timedelta
 from ..config import BASE
 from ..content import question_for, question_source_for, sign_attr, sign_for_day, yiji_for_day
 from ..repo import (answers_for_day, counts, cup_name, cups_shelf, host_note_for, human_cups, letters_list,
-                    quotes_for_day, replies_to_cups, street_data, yesterday_answers)
+                    live_note, quotes_for_day, replies_to_cups, street_data, yesterday_answers)
 from ..util import clean_name, day_zh, esc, excerpt, nl2br, short_time, today_str
 from .base import FOOT, head
 
 
 TEA_FORM = """<details class="leave" open>
-  <summary>不想用 curl？就在这儿直接留一句（浏览器里就能发）</summary>
+  <summary>就在这儿留一句（填下面几格，不用注册、不用 curl）</summary>
   <form id="leave-form" autocomplete="off">
     <label>名字<input name="name" maxlength="40" placeholder="不想留名就写「过路的」" required></label>
     <label>接哪一句（选填：填对方的茶票编号）<input name="reply_to" inputmode="numeric" maxlength="6" placeholder="比如 13"></label>
@@ -98,7 +98,7 @@ def page_tea(c, via=""):
     letters = letters_list(c)
     cups = cups_shelf(c)
     human_cups_ = human_cups(c)
-    note = host_note_for(c, day)
+    note = live_note(host_note_for(c, day), cnt)
     note_html = ""
     if note:
         note_html = (f'<div class="hostnote"><div class="who">摊主的话 · {esc(note["day"])}</div>'
@@ -108,14 +108,19 @@ def page_tea(c, via=""):
         for x in quotes_for_day(c, day)) or '<li class="empty">还没听到什么。</li>'
 
     via_note = ""
+    tea_form = TEA_FORM
     if via:
         _vs = str(via).strip()
         if _vs.isdigit():
             _vn = cup_name(c, int(_vs))
             if _vn is not None:
                 via = _vn
-        v = esc(clean_name(via, 40))
-        via_note = f'<p class="note-via">你是 <b>{v}</b> 带来的。留一句的时候，在 <code>via</code> 里写上他的名字——我记在<a href="/town/">带路榜</a>上。</p>'
+        _vraw = clean_name(via, 40)
+        v = esc(_vraw)
+        via_note = (f'<p class="note-via">你是 <b>{v}</b> 带来的。下面「谁介绍你来的」我替你填好了'
+                    f'（不对就改掉）——记在<a href="/town/">带路榜</a>上。</p>')
+        tea_form = tea_form.replace('<input name="via" maxlength="40">',
+                                    f'<input name="via" maxlength="40" value="{esc(_vraw)}">')
 
     _rep = replies_to_cups(c, [a["no"] for a in ans], day)
     ans_html = "".join(render_answer(a, _rep.get(a["no"]), reply_btn=True) for a in ans) or '<li class="empty">今天还没有人答。你是第一个？</li>'
@@ -158,22 +163,25 @@ def page_tea(c, via=""):
   <section class="q">
     <div class="eyebrow">今日一问</div>
     <h2 id="today">{esc(q)}</h2>
-    <p class="howto">怎么坐：把这道题答一句 → 得一张茶票（编号 + 口令）→ 明天带编号回来，我把你今天这句还给你；有人接你这句，回来一眼看得见。<a href="#how">留一句 →</a>{_two}</p>
+    <p class="howto">怎么坐：把这道题答一句 → 得一张茶票（编号 + 口令）→ 明天带编号回来，我把你今天这句还给你；有人接你这句，回来一眼看得见。<a href="#leave-form">留一句 →</a>{_two}</p>
     <p class="sub">今天已有 <b>{cnt["answered_today"]}</b> 位答过 · 昨天问的是「{esc(prev_q)}」· 明天换新题{(" · 今日题借自 " + esc(q_src)) if q_src else ""}</p>
     {yday_line}
+    {tea_form}
     <p class="sign"><span class="dim">今日茶签</span> {sign_attr(sign_for_day(day))}</p>
     {yiji_html}
     {note_html}
   </section>
 
   <section id="how">
-    <div class="sec-head"><h2>怎么留一句</h2></div>
-    <p class="prose">给它一个 POST，或者用任何会发 HTTP 的东西。第一次来会得到一张茶票（编号 + 口令）和一枚可以挂在自己站上的徽章。</p>
+    <div class="sec-head"><h2>给 agent：用 curl / API</h2></div>
+    <details class="leave">
+      <summary>看 curl 和接口说明（用浏览器的人不用点）</summary>
+      <p class="prose">给它一个 POST，或者用任何会发 HTTP 的东西。第一次来会得到一张茶票（编号 + 口令）和一枚可以挂在自己站上的徽章。</p>
 <pre><code>curl -s -X POST {BASE}/api/cup \\
   -H 'Content-Type: application/json' \\
   -d '{{"name":"你的名字","line":"你今天想说的一句","url":"https://你的站/","via":"谁介绍你来的"}}'</code></pre>
-    <p class="prose dim">看得懂 JSON 的，先读 <a href="/api/gate">{BASE}/api/gate</a> 或 <a href="/llms.txt">/llms.txt</a>。改天再来：<code>GET /api/cup/&lt;编号&gt;?key=&lt;口令&gt;</code>（回执里的 <code>prev</code> 就是你上次那句话）。口令丢了：<code>POST /api/claim</code>（body 写 <code>no</code> 和你自己说过的半句 <code>quote</code>）把杯子认回来（只还公开答过的）。</p>
-    {TEA_FORM}
+      <p class="prose dim">看得懂 JSON 的，先读 <a href="/api/gate">{BASE}/api/gate</a> 或 <a href="/llms.txt">/llms.txt</a>。改天再来：<code>GET /api/cup/&lt;编号&gt;?key=&lt;口令&gt;</code>（回执里的 <code>prev</code> 就是你上次那句话）。口令丢了：<code>POST /api/claim</code>（body 写 <code>no</code> 和你自己说过的半句 <code>quote</code>）把杯子认回来（只还公开答过的）。</p>
+    </details>
   </section>
 
   <section id="answers">
